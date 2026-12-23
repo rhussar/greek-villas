@@ -154,8 +154,9 @@ button {
 }
 
 .home-list {
+  --listing-gap: clamp(72px, 7vw, 110px);
   display: grid;
-  gap: clamp(72px, 7vw, 110px);
+  gap: var(--listing-gap);
   margin-bottom: 72px;
 }
 
@@ -164,6 +165,21 @@ button {
   grid-template-columns: 57% minmax(0, 1fr);
   gap: clamp(28px, 5vw, 88px);
   align-items: center;
+}
+
+.home-card + .home-card {
+  position: relative;
+}
+
+.home-card + .home-card::before {
+  content: "";
+  position: absolute;
+  top: calc(-0.5 * var(--listing-gap));
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: rgb(23 42 58 / 13%);
+  pointer-events: none;
 }
 
 .gallery {
