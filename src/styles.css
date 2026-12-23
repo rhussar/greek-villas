@@ -1064,8 +1064,7 @@ button {
 }
 
 .photo-caption,
-.detail-hero-caption,
-.view-caption {
+.detail-hero-caption {
   margin: 10px var(--pad) 0;
   color: var(--faint);
   font-size: 15px;

@@ -435,7 +435,6 @@ function renderProperty(property) {
             alt="${escapeHtml(photoCaptionText(viewPhoto))}"
           />
         </button>
-        ${photoCaptionText(viewPhoto) ? `<p class="photo-caption view-caption">${photoCaptionHtml(viewPhoto)}</p>` : ""}
       </section>`
           : ""
       }
