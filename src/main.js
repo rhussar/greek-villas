@@ -18,13 +18,13 @@ let mapInstance = null;
 let data = { title: "Greece House Scout", properties: [], landmarks: {} };
 
 const FACT_ROWS = [
-  ["Wind spots", "windSpot", `<path d="M3 8h13a3 3 0 1 0-3-3M2 12h18a2 2 0 1 1-2 2M5 16h8a2.5 2.5 0 1 1-2.5 2.5"/>`],
-  ["Walk to the village", "villageWalk", `<circle cx="13" cy="4" r="2"/><path d="m7 21 4-6m7 6-4-6-2-5m-6 3 3-3 3-2 4 4h4"/>`],
-  ["Airport access", "airport", `<path d="m12 2 2 8 7 4v2l-7-2v5l2 2-4-1-4 1 2-2v-5l-7 2v-2l7-4 2-8Z"/>`],
-  ["Orientation", "orientation", `<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>`],
-  ["Architecture", "architecture", `<path d="m3 11 9-8 9 8M5 10v11h14V10M10 21v-7h4v7"/>`],
-  ["Potential drawbacks", "caveats", `<path d="m12 3 10 17H2L12 3Zm0 6v4m0 3v.5"/>`],
-  ["Confirm with the agent", "verifyWithBroker", `<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4v-1h6v1M9 13l2 2 4-4"/>`],
+  ["Wind Spot", "windSpot"],
+  ["Village Walk", "villageWalk"],
+  ["Airport", "airport"],
+  ["Orientation", "orientation"],
+  ["Architecture", "architecture"],
+  ["Caveats", "caveats"],
+  ["Verify with Broker", "verifyWithBroker"],
 ];
 
 const HEART_ICON = `
@@ -361,11 +361,11 @@ function renderProperty(property) {
   const hero = property.photos[property.heroIndex] || property.photos[0];
   const viewIndex = Number.isInteger(property.viewPhotoIndex) ? property.viewPhotoIndex : null;
   const viewPhoto = viewIndex != null ? property.photos[viewIndex] : null;
-  const facts = FACT_ROWS.filter(([, key]) => property.facts?.[key]).map(
-    ([label, key, icon]) => `
-      <div class="fact fact-${key}">
-        <dt><span class="fact-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span>${escapeHtml(label)}</dt>
-        <dd>${escapeHtml(property.facts[key])}</dd>
+  const facts = FACT_ROWS.map(
+    ([label, key]) => `
+      <div class="fact">
+        <dt>${escapeHtml(label)}</dt>
+        <dd>${escapeHtml(property.facts[key] || "")}</dd>
       </div>
     `,
   ).join("");

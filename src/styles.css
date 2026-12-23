@@ -612,91 +612,24 @@ button {
 
 .fact-list {
   margin: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.facts {
-  max-width: calc(1120px + var(--pad) * 2);
-}
-
-.facts .section-heading {
-  margin-bottom: 24px;
-}
-
-.fact {
-  min-width: 0;
-  padding: 22px;
-  border: 1px solid #e2e6e5;
-  border-radius: 16px;
-  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
 }
 
 .fact dt {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 12px;
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.fact-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-  border-radius: 10px;
-  color: var(--blue);
-  background: var(--tint);
-}
-
-.fact-icon svg {
-  width: 21px;
-  height: 21px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
 }
 
 .fact dd {
   margin: 0;
-  color: var(--muted);
-  font-size: 16px;
+  color: var(--ink);
+  font-size: 15px;
   font-weight: 400;
-  line-height: 1.6;
-}
-
-.fact-caveats {
-  border-color: #eadbc5;
-  background: #fcf7ef;
-}
-
-.fact-caveats .fact-icon {
-  color: #8b5526;
-  background: #f5e8d6;
-}
-
-.fact-verifyWithBroker {
-  grid-column: 1 / -1;
-  border-color: #d8e4ed;
-  background: #edf4f8;
-}
-
-@media (max-width: 700px) {
-  .fact-list {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  .fact {
-    padding: 18px;
-  }
+  line-height: 1.55;
 }
 
 .blueprint-empty {
