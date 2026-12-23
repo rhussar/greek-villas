@@ -182,6 +182,24 @@ function normalizeResearchedBy(value, identity) {
   return { name, icon, accent };
 }
 
+function normalizeAgentContact(value) {
+  if (!value || typeof value !== "object") return null;
+  const contact = {};
+  for (const [key, max] of [["name", 120], ["role", 120], ["reference", 80]]) {
+    const text = asText(value[key], max);
+    if (text) contact[key] = text;
+  }
+  const phone = asText(value.phone, 40);
+  if (phone && /^\+?[\d().\s-]{5,39}$/.test(phone) && /\d{5}/.test(phone.replace(/\D/g, ""))) {
+    contact.phone = phone;
+  }
+  const email = asText(value.email, 160);
+  if (email && /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) contact.email = email;
+  const contactUrl = safeHttpsUrl(value.contactUrl);
+  if (contactUrl) contact.contactUrl = contactUrl;
+  return Object.keys(contact).length ? contact : null;
+}
+
 function normalizeMap(body) {
   const map = body.map && typeof body.map === "object" ? body.map : body;
   const lat = asNumber(map.lat ?? body.lat, { min: -90, max: 90 });
@@ -310,6 +328,7 @@ async function upsertProperty(body, identity) {
     blueprints,
     agency,
     agencyShort: asText(body.agencyShort, 80) || agency,
+    agentContact: normalizeAgentContact(body.agentContact ?? (previous.listingUrl === listingUrl ? previous.agentContact : null)),
     overview,
     researchedBy: normalizeResearchedBy(body.researchedBy ?? previous.researchedBy, identity),
   };
@@ -389,6 +408,7 @@ function integrationPayload(request) {
       timeline: "string optional",
       agency: "string",
       listingUrl: "https URL",
+      agentContact: { name: "optional string", role: "optional string", phone: "optional international phone", email: "optional email", contactUrl: "optional https URL", reference: "optional listing reference" },
       overview: "string",
       criteria: "object of key facts, or facts",
       map: { lat: "number", lng: "number", approximate: "boolean", island: "string" },

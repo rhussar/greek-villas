@@ -1,6 +1,7 @@
 import "./styles.css";
 import { createLightbox } from "./lightbox.js";
 import { mapLegendHtml, renderMap } from "./map.js";
+import { listingContact } from "./data/agency-contacts.js";
 import {
   getReaction,
   isFavorite,
@@ -17,13 +18,13 @@ let mapInstance = null;
 let data = { title: "Greece House Scout", properties: [], landmarks: {} };
 
 const FACT_ROWS = [
-  ["Wind Spot", "windSpot"],
-  ["Village Walk", "villageWalk"],
-  ["Airport", "airport"],
-  ["Orientation", "orientation"],
-  ["Architecture", "architecture"],
-  ["Caveats", "caveats"],
-  ["Verify with Broker", "verifyWithBroker"],
+  ["Wind spots", "windSpot", `<path d="M3 8h13a3 3 0 1 0-3-3M2 12h18a2 2 0 1 1-2 2M5 16h8a2.5 2.5 0 1 1-2.5 2.5"/>`],
+  ["Walk to the village", "villageWalk", `<circle cx="13" cy="4" r="2"/><path d="m7 21 4-6m7 6-4-6-2-5m-6 3 3-3 3-2 4 4h4"/>`],
+  ["Airport access", "airport", `<path d="m12 2 2 8 7 4v2l-7-2v5l2 2-4-1-4 1 2-2v-5l-7 2v-2l7-4 2-8Z"/>`],
+  ["Orientation", "orientation", `<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>`],
+  ["Architecture", "architecture", `<path d="m3 11 9-8 9 8M5 10v11h14V10M10 21v-7h4v7"/>`],
+  ["Potential drawbacks", "caveats", `<path d="m12 3 10 17H2L12 3Zm0 6v4m0 3v.5"/>`],
+  ["Confirm with the agent", "verifyWithBroker", `<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4v-1h6v1M9 13l2 2 4-4"/>`],
 ];
 
 const HEART_ICON = `
@@ -250,6 +251,7 @@ function bindGallery(card) {
 function homeCard(property, index) {
   const { slug, title, area, island, priceLabel, bedrooms, bathrooms, interiorSqm, plotSqm, viewNote, note, timeline } = property;
   const href = `/property/${escapeHtml(slug)}`;
+  const availability = timeline?.replace(/^turnkey$/i, "Move-in ready").replace(/^Est\.\s*(\d{4})$/i, "Expected completion $1");
   return `
     <article class="home-card" data-home="${escapeHtml(slug)}" aria-labelledby="title-${escapeHtml(slug)}">
       ${gallery(property, index === 0)}
@@ -259,7 +261,7 @@ function homeCard(property, index) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
           ${escapeHtml(area)}, ${escapeHtml(island)}
         </p>
-        <p class="asking-price">${escapeHtml(priceLabel)}${timeline ? `<span>${escapeHtml(timeline)}</span>` : ""}</p>
+        <p class="asking-price">${escapeHtml(priceLabel)}${availability ? `<span>${escapeHtml(availability)}</span>` : ""}</p>
         <ul class="specs">
           <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19V9m20 10v-6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v3h20M4 11V5h16v6M7 11V8h4v3m2 0V8h4v3"/></svg>
             ${bedrooms} bedroom${bedrooms === 1 ? "" : "s"}</li>
@@ -325,17 +327,45 @@ function blueprintsSection(property) {
   `;
 }
 
+function agentFooter(property) {
+  const contact = listingContact(property);
+  const agentName = contact.name || property.agency;
+  const phoneHref = contact.phone?.replace(/[^+\d]/g, "");
+  const emailHref = contact.email ? encodeURIComponent(contact.email).replace("%40", "@") : "";
+  return `
+    <footer class="agent-footer" aria-labelledby="agent-heading">
+      <div class="agent-footer-inner">
+        <div class="agent-identity">
+          <p class="agent-footer-label">${contact.name ? "Contact the agent" : "Contact the agency"}</p>
+          <h2 id="agent-heading">${escapeHtml(agentName)}</h2>
+          ${contact.role ? `<p>${escapeHtml(contact.role)}</p>` : ""}
+          ${contact.name ? `<p>${escapeHtml(property.agency)}</p>` : ""}
+          ${contact.reference ? `<p class="agent-reference">Listing reference ${escapeHtml(contact.reference)}</p>` : ""}
+        </div>
+        <div class="agent-contact">
+          ${phoneHref ? `<a class="contact-line" href="tel:${escapeHtml(phoneHref)}"><span>${escapeHtml(contact.phoneLabel)}</span><strong>${escapeHtml(contact.phone)}</strong></a>` : ""}
+          ${emailHref ? `<a class="contact-line" href="mailto:${escapeHtml(emailHref)}"><span>${escapeHtml(contact.emailLabel)}</span><strong>${escapeHtml(contact.email)}</strong></a>` : ""}
+          <div class="agent-links">
+            <a class="listing-button" href="${escapeHtml(property.listingUrl)}" target="_blank" rel="noopener noreferrer">View original listing ↗</a>
+            ${contact.contactUrl ? `<a class="agency-link" href="${escapeHtml(contact.contactUrl)}" target="_blank" rel="noopener noreferrer">Agency contact page ↗</a>` : ""}
+          </div>
+          ${!phoneHref && !emailHref && !contact.contactUrl ? `<p class="agent-reference">Contact details are available on the original listing.</p>` : ""}
+        </div>
+      </div>
+    </footer>`;
+}
+
 function renderProperty(property) {
   document.title = `${property.title} · ${data.title}`;
   document.body.classList.add("is-detail");
   const hero = property.photos[property.heroIndex] || property.photos[0];
   const viewIndex = Number.isInteger(property.viewPhotoIndex) ? property.viewPhotoIndex : null;
   const viewPhoto = viewIndex != null ? property.photos[viewIndex] : null;
-  const facts = FACT_ROWS.map(
-    ([label, key]) => `
-      <div class="fact">
-        <dt>${escapeHtml(label)}</dt>
-        <dd>${escapeHtml(property.facts[key] || "")}</dd>
+  const facts = FACT_ROWS.filter(([, key]) => property.facts?.[key]).map(
+    ([label, key, icon]) => `
+      <div class="fact fact-${key}">
+        <dt><span class="fact-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span>${escapeHtml(label)}</dt>
+        <dd>${escapeHtml(property.facts[key])}</dd>
       </div>
     `,
   ).join("");
@@ -414,6 +444,7 @@ function renderProperty(property) {
         <div class="map-wrap">${mapLegendHtml()}</div>
       </section>
       <section class="photo-stream">${photos}</section>
+      ${agentFooter(property)}
     </article>
   `;
 
