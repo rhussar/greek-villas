@@ -11,12 +11,12 @@ const check = icon("m5 12 4 4L19 6", "filter-check");
 export function filterMenuHtml(options, activeId) {
   const active = options.find(option => option.id === activeId);
   return `<div class="filter-control">
-    <button type="button" class="filter-trigger" data-filter-homes aria-haspopup="menu" aria-expanded="false" aria-controls="home-filter-menu" aria-label="Filter homes, ${active.label} (${active.count})">
+    <button type="button" class="filter-trigger ui-button ui-glass" data-filter-homes aria-haspopup="menu" aria-expanded="false" aria-controls="home-filter-menu" aria-label="Filter homes, ${active.label} (${active.count})">
       <span>${active.label}</span><span class="filter-count">${active.count}</span>
-      ${icon("m8 10 4 4 4-4", "filter-chevron")}
+      ${icon("m6 9 6 6 6-6", "filter-chevron")}
     </button>
     <div id="home-filter-menu" class="filter-menu" role="menu" aria-label="Filter homes" hidden>
-      ${options.map(({ id, label, count }) => `<button type="button" class="filter-option" data-filter-option="${id}" role="menuitemradio" aria-checked="${id === activeId}" tabindex="-1">
+      ${options.map(({ id, label, count }) => `<button type="button" class="filter-option ui-button ui-quiet" data-filter-option="${id}" role="menuitemradio" aria-checked="${id === activeId}" tabindex="-1">
         ${icons[id]}<span>${label}</span><span class="filter-count">${count}</span>${check}
       </button>`).join("")}
     </div>

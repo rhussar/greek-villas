@@ -10,6 +10,8 @@
   --pad: clamp(18px, 4vw, 72px);
   --measure: 760px;
   --heart: #b04042;
+  --button-radius: 999px;
+  --glass-fill: 64%;
 }
 
 *,
@@ -1327,6 +1329,75 @@ button {
 .lightbox-close {
   font-size: 22px;
   line-height: 1;
+}
+
+/* Shared button roles. Layout-specific sizes live with their components. */
+:where(.ui-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--button-radius);
+  font-weight: 500;
+  transition: none;
+}
+
+.ui-quiet {
+  color: var(--ink);
+}
+
+.ui-quiet:is([aria-pressed="true"], [aria-checked="true"]) {
+  background-color: var(--tint);
+}
+
+.ui-glass {
+  --glass-rgb: 250 252 253;
+  --glass-opacity: var(--glass-fill);
+  --glass-fallback-opacity: 96%;
+  --glass-display-opacity: var(--glass-fallback-opacity);
+  --glass-interaction-tint: 0%;
+  --glass-sheen: rgb(255 255 255 / 38%);
+  --glass-rim: rgb(255 255 255 / 92%);
+  --glass-edge: rgb(18 37 52 / 14%);
+  --glass-shadow: rgb(18 37 52 / 5%);
+  color: var(--ink);
+}
+
+.ui-glass {
+  background-color: rgb(var(--glass-rgb) / var(--glass-display-opacity));
+  background-color: color-mix(in srgb, currentColor var(--glass-interaction-tint), rgb(var(--glass-rgb) / var(--glass-display-opacity)));
+  background-image: linear-gradient(145deg, var(--glass-sheen), transparent 48%, transparent 70%, var(--glass-sheen));
+  box-shadow:
+    inset 1px 1px 1px var(--glass-rim),
+    inset -1px -1px 2px var(--glass-sheen),
+    0 0 0 1px var(--glass-edge),
+    0 3px 10px var(--glass-shadow);
+}
+
+@media (hover: hover) {
+  .ui-button.ui-glass:not(:is(:disabled, [aria-disabled="true"])):hover {
+    --glass-interaction-tint: 7%;
+  }
+
+  .ui-button.ui-quiet:not(:disabled):hover { background-color: var(--tint); }
+  .ui-button.ui-quiet:is([aria-pressed="true"], [aria-checked="true"]):not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--tint) 93%, currentColor);
+  }
+}
+
+.ui-button.ui-glass:not(:is(:disabled, [aria-disabled="true"])):active {
+  --glass-interaction-tint: 15%;
+}
+
+.ui-button.ui-quiet:not(:disabled):active,
+.ui-button.ui-quiet:is([aria-pressed="true"], [aria-checked="true"]):not(:disabled):active {
+  background-color: color-mix(in srgb, var(--tint) 90%, var(--ink));
+}
+
+.ui-button:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
 }
 
 @media (max-width: 640px) {
