@@ -117,34 +117,6 @@ button {
   justify-content: flex-start;
 }
 
-.filter-control {
-  position: relative;
-  color: var(--blue);
-}
-
-.filter-control select {
-  appearance: none;
-  min-height: 44px;
-  padding: 0 36px 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--tint);
-  color: inherit;
-  font: 500 15px Inter, system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.filter-control svg {
-  position: absolute;
-  width: 20px;
-  height: 20px;
-  right: 11px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-.filter-control svg,
 .add-listing-btn svg {
   fill: none;
   stroke: currentColor;

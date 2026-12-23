@@ -5,6 +5,7 @@ import { photoCaptionHtml, photoCaptionText } from "./photo-captions.js";
 import { mapLegendHtml, renderMap } from "./map.js";
 import { listingContact } from "./data/agency-contacts.js";
 import { openListingRequests } from "./listing-requests.js";
+import { bindHomeFilter, filterMenuHtml } from "./filter-dropdown.js";
 import {
   getReaction,
   isFavorite,
@@ -78,7 +79,7 @@ function header() {
     <header class="site-header">
       <h1><a class="site-title" href="/" data-link>${escapeHtml(data.title)}</a></h1>
       <div class="header-controls">
-        <nav aria-label="Filter homes">${filterDropdown()}</nav>
+        <nav aria-label="Home filters">${filterDropdown()}</nav>
         <button class="add-listing-btn" type="button" data-add-listing aria-label="Add listing" title="Add listing">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -169,14 +170,10 @@ function currentFilter() {
 }
 
 function filterDropdown() {
-  const options = filters.map(({ id, label, matches }) => {
-    const count = data.properties.filter(({ slug }) => matches(slug)).length;
-    return `<option value="${id}"${id === currentFilter().id ? " selected" : ""}>${label} (${count})</option>`;
-  }).join("");
-  return `<div class="filter-control">
-    <select data-filter-homes aria-label="Filter homes">${options}</select>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
-  </div>`;
+  const options = filters.map(({ id, label, matches }) => ({
+    id, label, count: data.properties.filter(({ slug }) => matches(slug)).length,
+  }));
+  return filterMenuHtml(options, currentFilter().id);
 }
 
 function gallery(property, eager) {
@@ -580,11 +577,8 @@ async function openConnectBot() {
   }
 }
 
-document.addEventListener("change", event => {
-  const select = event.target.closest("[data-filter-homes]");
-  if (!select) return;
-  navigate(select.value === "all" ? "/" : `/?view=${encodeURIComponent(select.value)}`);
-  app.querySelector("[data-filter-homes]")?.focus({ preventScroll: true });
+bindHomeFilter(id => {
+  if (id !== currentFilter().id) navigate(id === "all" ? "/" : `/?view=${encodeURIComponent(id)}`);
 });
 
 document.addEventListener("click", (event) => {
