@@ -72,10 +72,21 @@ function arrangeLabels(map, home, places) {
 }
 
 export function renderMap(container, property, landmarks) {
+  const touchDevice = navigator.maxTouchPoints > 0;
   const map = L.map(container, {
-    touchZoom: true, scrollWheelZoom: true, zoomControl: false, zoomSnap: 0.25, fadeAnimation: false,
-    minZoom: 5, maxZoom: 18, zoomDelta: 0.75,
+    touchZoom: true, dragging: !touchDevice,
+    scrollWheelZoom: false, wheelPxPerZoomLevel: 28,
+    zoomControl: false, zoomSnap: 0.25, fadeAnimation: false,
+    minZoom: 4, maxZoom: 20, zoomDelta: 1.25,
   });
+  // Browsers send trackpad pinches as modifier-wheel events. A regular
+  // wheel event should scroll the document, even while the map has focus.
+  const filterWheel = (event) => {
+    if (event.ctrlKey || event.metaKey) map.scrollWheelZoom.enable();
+    else map.scrollWheelZoom.disable();
+  };
+  container.addEventListener("wheel", filterWheel, { capture: true, passive: true });
+  map.once("unload", () => container.removeEventListener("wheel", filterWheel, true));
   map.attributionControl.setPrefix(false);
   container.setAttribute("aria-label", `Map of ${property.area}, ${property.island}`);
   const { lat, lng, approximate, approxRadiusM } = property.map;
@@ -103,7 +114,7 @@ export function renderMap(container, property, landmarks) {
   });
   reset();
   // WebKit desktop trackpads emit GestureEvents instead of wheel events.
-  if (navigator.maxTouchPoints === 0) {
+  if (!touchDevice) {
     let initialZoom;
     let anchor;
     const start = (event) => {
@@ -116,7 +127,7 @@ export function renderMap(container, property, landmarks) {
     const change = (event) => {
       if (initialZoom === undefined || !Number.isFinite(event.scale) || event.scale <= 0) return;
       event.preventDefault();
-      map.setZoomAround(anchor, map.getScaleZoom(event.scale, initialZoom), { animate: false });
+      map.setZoomAround(anchor, map.getScaleZoom(event.scale ** 1.5, initialZoom), { animate: false });
     };
     const end = (event) => {
       event.preventDefault();

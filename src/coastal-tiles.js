@@ -87,6 +87,7 @@ export async function addCoastalTiles(map) {
   const fallback = () => {
     if (removed) return;
     L.tileLayer("https://tile.openstreetmap.de/{z}/{x}/{y}.png", {
+      maxNativeZoom: 18, maxZoom: map.getMaxZoom(),
       attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
     }).addTo(map);
   };
@@ -97,7 +98,7 @@ export async function addCoastalTiles(map) {
     if (!tiles?.[0]) throw new Error("Map source unavailable");
     if (removed) return;
     // OpenFreeMap uses 512px tiles, one zoom below Leaflet’s 256px grid.
-    const layer = L.gridLayer({ tileSize, maxNativeZoom: maxzoom + 1, attribution });
+    const layer = L.gridLayer({ tileSize, maxNativeZoom: maxzoom + 1, maxZoom: map.getMaxZoom(), attribution });
     layer.createTile = ({ x, y, z }, done) => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = tileSize * Math.min(window.devicePixelRatio || 1, 2);
