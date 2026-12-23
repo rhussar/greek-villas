@@ -49,6 +49,8 @@ const BOT_ICONS = {
   arch: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V11.2C5 7.4 8.1 4.5 12 4.5s7 2.9 7 6.7V19" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.2 19v-5.2c0-1.6 1.2-2.8 2.8-2.8s2.8 1.2 2.8 2.8V19" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`,
 };
 
+const RONAN_BOT_NAME = /^(?:greece house scout|ronan(?: hussar)?(?:['’]s)?(?: (?:grok )?bot)?)$/i;
+
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -91,12 +93,19 @@ function footer() {
 }
 
 function researchedBadge(property) {
-  const bot = property.researchedBy || { name: "Greece House Scout", icon: "compass", accent: "#3d7f90" };
-  const icon = BOT_ICONS[bot.icon] || BOT_ICONS.compass;
+  const bot = property.researchedBy || {};
+  const botName = bot.name?.trim() || "Unknown bot";
+  const isRonan = bot.icon === "ronan" || RONAN_BOT_NAME.test(botName);
+  const name = isRonan ? "Ronan’s bot" : botName;
+  const accent = /^#[0-9a-f]{6}$/i.test(bot.accent) ? bot.accent : "#3d7f90";
+  const initials = name.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
+  const icon = isRonan
+    ? `<img src="/bots/ronan.png" width="24" height="24" alt="">`
+    : (Object.hasOwn(BOT_ICONS, bot.icon) ? BOT_ICONS[bot.icon] : escapeHtml(initials));
   return `
-    <span class="bot-badge" style="--bot-accent: ${escapeHtml(bot.accent || "#3d7f90")}">
-      <span class="bot-badge-icon">${icon}</span>
-      ${escapeHtml(bot.name)}
+    <span class="bot-badge" style="--bot-accent: ${accent}" title="Added by ${escapeHtml(name)}">
+      <span class="bot-badge-icon ${isRonan ? "bot-badge-portrait" : ""}" aria-hidden="true">${icon}</span>
+      ${escapeHtml(name)}
     </span>
   `;
 }

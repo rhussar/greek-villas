@@ -167,11 +167,17 @@ function normalizeFacts(body) {
   return facts;
 }
 
-function normalizeResearchedBy(value) {
-  const fallback = { name: "Greece House Scout", icon: "compass", accent: "#3d7f90" };
+function normalizeResearchedBy(value, identity) {
+  const requester = asText(identity.requestedBy?.name, 72);
+  const callerName = identity.kind === "key" ? asText(identity.name, 80) : null;
+  const fallback = {
+    name: requester ? `${requester}’s bot` : callerName || "Unknown bot",
+    icon: "initials",
+    accent: "#3d7f90",
+  };
   if (!value || typeof value !== "object") return fallback;
   const name = asText(value.name, 80) || fallback.name;
-  const icon = asText(value.icon, 40) || "compass";
+  const icon = asText(value.icon, 40) || fallback.icon;
   const accent = typeof value.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(value.accent) ? value.accent : fallback.accent;
   return { name, icon, accent };
 }
@@ -247,7 +253,7 @@ async function getProperty(slug, stage) {
   return withReaction(rows[0].payload, reactions[0]);
 }
 
-async function upsertProperty(body) {
+async function upsertProperty(body, identity) {
   const title = asText(body.title, 160);
   const slug = asText(body.slug, 80);
   const island = asText(body.island, 40);
@@ -305,7 +311,7 @@ async function upsertProperty(body) {
     agency,
     agencyShort: asText(body.agencyShort, 80) || agency,
     overview,
-    researchedBy: normalizeResearchedBy(body.researchedBy),
+    researchedBy: normalizeResearchedBy(body.researchedBy ?? previous.researchedBy, identity),
   };
 
   const orderRows = await sql("select coalesce(max(sort_order), 0) as max_order from properties");
@@ -388,7 +394,7 @@ function integrationPayload(request) {
       map: { lat: "number", lng: "number", approximate: "boolean", island: "string" },
       photos: "array of https URLs, local paths, or { src | data, caption }",
       blueprints: "optional array of floor-plan images",
-      researchedBy: { name: "string", icon: "string", accent: "#RRGGBB" },
+      researchedBy: { name: "string", icon: "optional: ronan | compass | arch | initials", accent: "#RRGGBB" },
       landmarks: "optional array for the island map",
     },
   };
@@ -422,7 +428,7 @@ export async function handleApi(request) {
       const expected = ingestToken();
       if (!expected) return json({ error: "ingest is not configured" }, 503);
       if (!tokensMatch(bearer(request), expected)) return json({ error: "unauthorized" }, 401);
-      const property = await upsertProperty(await readBody(request));
+      const property = await upsertProperty(await readBody(request), identity);
       return json({
         ok: true,
         slug: property.slug,
