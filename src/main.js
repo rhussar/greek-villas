@@ -4,6 +4,7 @@ import { createLightbox } from "./lightbox.js";
 import { photoCaptionHtml, photoCaptionText } from "./photo-captions.js";
 import { mapLegendHtml, renderMap } from "./map.js";
 import { listingContact } from "./data/agency-contacts.js";
+import { openListingRequests } from "./listing-requests.js";
 import {
   getReaction,
   isFavorite,
@@ -76,7 +77,12 @@ function header() {
   return `
     <header class="site-header">
       <h1><a class="site-title" href="/" data-link>${escapeHtml(data.title)}</a></h1>
-      <nav aria-label="Filter homes">${filterLinks()}</nav>
+      <div class="header-controls">
+        <nav aria-label="Filter homes">${filterDropdown()}</nav>
+        <button class="add-listing-btn" type="button" data-add-listing aria-label="Add listing" title="Add listing">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
     </header>
   `;
 }
@@ -162,12 +168,15 @@ function currentFilter() {
   return filters.find((filter) => filter.id === view) || filters[0];
 }
 
-function filterLinks() {
-  return filters.map(({ id, label, matches }) => {
+function filterDropdown() {
+  const options = filters.map(({ id, label, matches }) => {
     const count = data.properties.filter(({ slug }) => matches(slug)).length;
-    return `<a href="${id === "all" ? "/" : "/?view=" + id}" data-link
-      ${id === currentFilter().id ? 'aria-current="page"' : ""}>${label} <span>${count}</span></a>`;
+    return `<option value="${id}"${id === currentFilter().id ? " selected" : ""}>${label} (${count})</option>`;
   }).join("");
+  return `<div class="filter-control">
+    <select data-filter-homes aria-label="Filter homes">${options}</select>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+  </div>`;
 }
 
 function gallery(property, eager) {
@@ -505,9 +514,9 @@ async function applyReaction(slug, tapped) {
     if (nav) {
       if (!currentFilter().matches(slug)) {
         renderIndex();
-        app.querySelector('[aria-current="page"]').focus({ preventScroll: true });
+        app.querySelector("[data-filter-homes]")?.focus({ preventScroll: true });
       } else {
-        nav.innerHTML = filterLinks();
+        nav.innerHTML = filterDropdown();
       }
     }
   } catch {
@@ -563,6 +572,7 @@ async function openConnectBot() {
     modal.querySelector(".connect-copy").outerHTML = `
       <p class="connect-copy">POST a property to <code>${escapeHtml(info.post)}</code> with <code>Authorization: Bearer</code> and the ingest token from App Secrets.</p>
       <p class="connect-copy">${escapeHtml(info.note)}</p>
+      ${info.listingRequestInstructions ? `<p class="connect-copy">${escapeHtml(info.listingRequestInstructions)}</p>` : ""}
       <pre class="connect-schema">${escapeHtml(JSON.stringify(info.schema, null, 2))}</pre>
     `;
   } catch {
@@ -570,7 +580,19 @@ async function openConnectBot() {
   }
 }
 
+document.addEventListener("change", event => {
+  const select = event.target.closest("[data-filter-homes]");
+  if (!select) return;
+  navigate(select.value === "all" ? "/" : `/?view=${encodeURIComponent(select.value)}`);
+  app.querySelector("[data-filter-homes]")?.focus({ preventScroll: true });
+});
+
 document.addEventListener("click", (event) => {
+  const addListing = event.target.closest("[data-add-listing]");
+  if (addListing) {
+    openListingRequests(addListing);
+    return;
+  }
   const reaction = event.target.closest("[data-heart], [data-pass]");
   if (reaction) {
     const { heart, pass } = reaction.dataset;

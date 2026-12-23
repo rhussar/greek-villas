@@ -1,6 +1,7 @@
 import { timingSafeEqual, randomUUID } from "node:crypto";
 import { requireIdentity } from "../cursor/identity.js";
 import { sql } from "./db.js";
+import { addListingRequest, fulfillListingRequest, listingRequestForIngest, LISTING_REQUEST_INSTRUCTIONS, pendingListingRequests } from "./listing-requests.js";
 import { priceLabel, specLine } from "./format.js";
 
 const MAX_BODY_BYTES = 6_000_000;
@@ -274,7 +275,7 @@ async function getProperty(slug, stage) {
   return withReaction(rows[0].payload, reactions[0]);
 }
 
-async function upsertProperty(body, identity) {
+async function upsertProperty(body, identity, stage) {
   const title = asText(body.title, 160);
   const slug = asText(body.slug, 80);
   const island = asText(body.island, 40);
@@ -292,6 +293,12 @@ async function upsertProperty(body, identity) {
   }
   if ([priceEur, bedrooms, bathrooms, interiorSqm, plotSqm].some((value) => value == null)) {
     throw Object.assign(new Error("priceEur, bedrooms, bathrooms, interiorSqm, and plotSqm are required"), { status: 400 });
+  }
+
+  const listingRequest = await listingRequestForIngest(stage, body.listingRequestId, listingUrl);
+  if (listingRequest?.property_slug) {
+    const [saved] = await sql("select payload from properties where slug = $1", [listingRequest.property_slug]);
+    if (saved) return saved.payload;
   }
 
   const photos = await normalizePhotos(body.photos, MAX_PHOTOS);
@@ -346,12 +353,17 @@ async function upsertProperty(body, identity) {
 
   const orderRows = await sql("select coalesce(max(sort_order), 0) as max_order from properties");
   const sortOrder = existing[0] ? null : Number(orderRows[0]?.max_order || 0) + 1;
-  await sql(
-    `insert into properties (slug, payload, sort_order, updated_at)
-     values ($1, $2::jsonb, $3, now())
-     on conflict (slug) do update set payload = excluded.payload, updated_at = now()`,
-    [slug, JSON.stringify(property), sortOrder],
-  );
+  if (listingRequest) {
+    const result = await fulfillListingRequest(listingRequest, property, sortOrder);
+    if (!result.saved) return result.property;
+  } else {
+    await sql(
+      `insert into properties (slug, payload, sort_order, updated_at)
+       values ($1, $2::jsonb, $3, now())
+       on conflict (slug) do update set payload = excluded.payload, updated_at = now()`,
+      [slug, JSON.stringify(property), sortOrder],
+    );
+  }
 
   if (Array.isArray(body.landmarks)) {
     const places = body.landmarks.slice(0, 20).map((place) => ({
@@ -397,6 +409,7 @@ function integrationPayload(request) {
     name: "Greece House Scout",
     post: `${url.origin}/api/properties`,
     auth: "Authorization: Bearer <INGEST_API_TOKEN>",
+    listingRequestInstructions: LISTING_REQUEST_INSTRUCTIONS,
     note: "This lookbook is private. A caller also needs Grok Bot sign-in or an API key that can open the app.",
     endpoints: {
       list: "GET /api/properties",
@@ -404,6 +417,7 @@ function integrationPayload(request) {
       upsert: "POST /api/properties",
       reaction: "POST /api/properties/:slug/reaction",
       feedback: "GET /api/feedback",
+      listingRequests: "GET /api/listing-requests",
     },
     schema: {
       title: "string",
@@ -419,6 +433,7 @@ function integrationPayload(request) {
       timeline: "string optional",
       agency: "string",
       listingUrl: "https URL",
+      listingRequestId: "optional id from pendingListings",
       agentContact: { name: "optional string", role: "optional string", phone: "optional international phone", email: "optional email", contactUrl: "optional https URL", reference: "optional listing reference" },
       overview: "string",
       criteria: "object of key facts, or facts",
@@ -441,9 +456,23 @@ export async function handleApi(request) {
     if (parts[0] !== "api") return json({ error: "not found" }, 404);
     const stage = reactionStage(identity);
 
+    if (parts[1] === "listing-requests" && parts.length === 2) {
+      if (request.method === "GET") {
+        return json({ pendingListings: await pendingListingRequests(stage), listingRequestInstructions: LISTING_REQUEST_INSTRUCTIONS });
+      }
+      if (request.method === "POST") {
+        if (identity.kind !== "person") return json({ error: "Sign in as a family member to request a listing." }, 403);
+        const body = await readBody(request);
+        const result = await addListingRequest(stage, body?.url);
+        return json({ ...result, pendingListings: await pendingListingRequests(stage) }, result.status === "queued" ? 201 : 200);
+      }
+    }
+
     if (request.method === "GET" && parts[1] === "properties" && parts.length === 2) {
       return json({
         title: "Greece House Scout",
+        pendingListings: await pendingListingRequests(stage),
+        listingRequestInstructions: LISTING_REQUEST_INSTRUCTIONS,
         properties: await getProperties(stage),
         landmarks: await listLandmarks(),
       });
@@ -459,7 +488,7 @@ export async function handleApi(request) {
       const expected = ingestToken();
       if (!expected) return json({ error: "ingest is not configured" }, 503);
       if (!tokensMatch(bearer(request), expected)) return json({ error: "unauthorized" }, 401);
-      const property = await upsertProperty(await readBody(request), identity);
+      const property = await upsertProperty(await readBody(request), identity, stage);
       return json({
         ok: true,
         slug: property.slug,
@@ -482,6 +511,8 @@ export async function handleApi(request) {
     if (request.method === "GET" && parts[1] === "feedback" && parts.length === 2) {
       const properties = await getProperties(stage);
       return json({
+        pendingListings: await pendingListingRequests(stage),
+        listingRequestInstructions: LISTING_REQUEST_INSTRUCTIONS,
         feedback: properties.map((property) => ({
           slug: property.slug,
           title: property.title,
