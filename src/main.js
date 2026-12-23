@@ -248,20 +248,18 @@ function bindGallery(card) {
   });
 }
 
-function homeCard(property, index) {
-  const { slug, title, area, island, priceLabel, bedrooms, bathrooms, interiorSqm, plotSqm, viewNote, note, timeline } = property;
-  const href = `/property/${escapeHtml(slug)}`;
-  const availability = timeline?.replace(/^turnkey$/i, "Move-in ready").replace(/^Est\.\s*(\d{4})$/i, "Expected completion $1");
-  return `
-    <article class="home-card" data-home="${escapeHtml(slug)}" aria-labelledby="title-${escapeHtml(slug)}">
-      ${gallery(property, index === 0)}
-      <div class="home-meta">
-        <h2 id="title-${escapeHtml(slug)}" class="home-title${title.length > 22 ? " long" : ""}"><a href="${href}" data-link>${escapeHtml(title)}</a></h2>
-        <p class="place">
+function propertyLocation(property) {
+  const { area, island } = property;
+  return `<p class="place">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
           ${escapeHtml(area)}, ${escapeHtml(island)}
-        </p>
-        <p class="asking-price">${escapeHtml(priceLabel)}${availability ? `<span>${escapeHtml(availability)}</span>` : ""}</p>
+        </p>`;
+}
+
+function propertyPriceAndSpecs(property) {
+  const { priceLabel, bedrooms, bathrooms, interiorSqm, plotSqm, timeline } = property;
+  const availability = timeline?.replace(/^turnkey$/i, "Move-in ready").replace(/^Est\.\s*(\d{4})$/i, "Expected completion $1");
+  return `<p class="asking-price">${escapeHtml(priceLabel)}${availability ? `<span>${escapeHtml(availability)}</span>` : ""}</p>
         <ul class="specs">
           <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19V9m20 10v-6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v3h20M4 11V5h16v6M7 11V8h4v3m2 0V8h4v3"/></svg>
             ${bedrooms} bedroom${bedrooms === 1 ? "" : "s"}</li>
@@ -271,7 +269,19 @@ function homeCard(property, index) {
             ${interiorSqm.toLocaleString("en-US")} m² interior</li>
           <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 13 10-7 10 7-10 7zM2 13V9m20 4V9M12 6V2m0 18v-4"/></svg>
             ${plotSqm.toLocaleString("en-US")} m² plot</li>
-        </ul>
+        </ul>`;
+}
+
+function homeCard(property, index) {
+  const { slug, title, viewNote, note } = property;
+  const href = `/property/${escapeHtml(slug)}`;
+  return `
+    <article class="home-card" data-home="${escapeHtml(slug)}" aria-labelledby="title-${escapeHtml(slug)}">
+      ${gallery(property, index === 0)}
+      <div class="home-meta">
+        <h2 id="title-${escapeHtml(slug)}" class="home-title${title.length > 22 ? " long" : ""}"><a href="${href}" data-link>${escapeHtml(title)}</a></h2>
+        ${propertyLocation(property)}
+        ${propertyPriceAndSpecs(property)}
         ${viewNote ? `<p class="home-view">${escapeHtml(viewNote)}</p>` : ""}
         ${note ? `<p class="note">${escapeHtml(note)}</p>` : ""}
         <div class="home-actions">
@@ -382,13 +392,16 @@ function renderProperty(property) {
     </div>
     <article>
       <div class="detail-header">
-        <div class="detail-meta detail-meta-flush">
-          ${researchedBadge(property)}
-          <h1 class="detail-title">${escapeHtml(property.title)}</h1>
-          <p class="location-line">${escapeHtml(property.locationLine)}</p>
-          <p class="price-line">${escapeHtml(property.priceLabel)}</p>
-          <p class="spec-line">${escapeHtml(property.specLine)}</p>
-          ${property.note ? `<p class="note">${escapeHtml(property.note)}</p>` : ""}
+        <div class="detail-meta">
+          <div class="detail-heading">
+            <h1 class="detail-title">${escapeHtml(property.title)}</h1>
+            ${propertyLocation(property)}
+            ${researchedBadge(property)}
+          </div>
+          <div class="detail-summary">
+            ${propertyPriceAndSpecs(property)}
+          </div>
+          ${property.note ? `<p class="note detail-note">${escapeHtml(property.note)}</p>` : ""}
         </div>
       </div>
       <button class="photo-button detail-hero" type="button" data-photo="${property.heroIndex}" aria-label="Open hero photograph">

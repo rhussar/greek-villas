@@ -83,6 +83,17 @@ button {
   gap: 16px;
 }
 
+.site-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  box-shadow: 0 0 0 100vmax var(--bg);
+  clip-path: inset(0 -100vmax);
+  background: var(--bg);
+  pointer-events: none;
+}
+
 .site-header h1,
 .home-title,
 .detail-title {
@@ -141,6 +152,7 @@ button {
 
 .gallery {
   position: sticky;
+  z-index: 0;
   top: 100px;
   align-self: start;
 }
@@ -240,6 +252,10 @@ button {
 
 .previews [aria-pressed="true"] {
   outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+
+.previews button:focus-visible {
   outline-offset: 3px;
 }
 
@@ -473,7 +489,6 @@ button {
   transition: opacity 160ms ease;
 }
 
-.detail-meta,
 .overview,
 .realtor,
 .facts,
@@ -483,7 +498,6 @@ button {
   padding-right: var(--pad);
 }
 
-.detail-meta,
 .overview,
 .realtor,
 .facts,
@@ -491,46 +505,78 @@ button {
   max-width: calc(var(--measure) + var(--pad) * 2);
 }
 
-.detail-meta {
-  padding-top: 22px;
-}
-
-.location-line,
-.price-line,
-.spec-line {
-  margin: 8px 0 0;
-  font-weight: 400;
-}
-
-.location-line,
-.spec-line {
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.price-line {
-  font-size: 16px;
-  font-weight: 400;
-}
-
 .detail-header {
-  padding: 84px var(--pad) 8px;
+  padding: 88px var(--pad) 24px;
+}
+
+.detail-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.76fr);
+  align-items: center;
+  column-gap: clamp(28px, 4vw, 64px);
+  row-gap: 20px;
+  max-width: 1560px;
+  margin-inline: auto;
 }
 
 .detail-title {
-  margin-top: 14px;
+  font-size: clamp(38px, 4.3vw, 64px);
+  line-height: 1.06;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
-.detail-meta-flush {
-  padding-left: 0;
-  padding-right: 0;
+.detail-heading .place {
+  margin-top: 14px;
+  color: var(--muted);
+}
+
+.detail-heading .bot-badge {
+  margin-top: 18px;
+}
+
+.detail-summary .asking-price {
+  margin: 0 0 22px;
+  font-size: clamp(25px, 2.5vw, 34px);
+}
+
+.detail-summary .specs {
+  max-width: 480px;
+  gap: 14px 16px;
+}
+
+.detail-meta .detail-note {
+  grid-column: 1 / -1;
+  margin: 0;
   max-width: none;
 }
 
 .detail-hero {
   display: block;
   width: 100%;
-  margin-top: 28px;
+}
+
+@media (max-width: 760px) {
+  .detail-header {
+    padding-top: 84px;
+  }
+
+  .detail-meta {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .detail-title {
+    font-size: clamp(32px, 7vw, 48px);
+  }
+
+  .detail-heading .bot-badge {
+    margin-top: 12px;
+  }
+
+  .detail-summary .asking-price {
+    margin-bottom: 16px;
+  }
 }
 
 .note {
