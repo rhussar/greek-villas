@@ -289,8 +289,16 @@ button {
   stroke-width: 1.65;
 }
 
+.listing-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 8px;
+}
+
 .place {
-  margin: 8px 0 0;
+  margin: 0;
   gap: 6px;
   font-size: 18px;
 }
@@ -433,7 +441,8 @@ button {
   .photo-count, .expand { bottom: 10px; }
   .home-title { font-size: 42px; }
   .home-title.long { font-size: 29px; }
-  .place { margin-top: 4px; font-size: 16px; }
+  .listing-info { margin-top: 4px; }
+  .place { font-size: 16px; }
   .home-actions { gap: 0; justify-content: space-between; margin: 22px 0 16px; }
   .home-actions a { gap: 8px; padding-inline: 16px; }
   .index-action { padding-inline: 6px; gap: 4px; }
@@ -526,13 +535,9 @@ button {
   overflow-wrap: anywhere;
 }
 
-.detail-heading .place {
+.detail-heading .listing-info {
   margin-top: 14px;
   color: var(--muted);
-}
-
-.detail-heading .bot-badge {
-  margin-top: 18px;
 }
 
 .detail-summary .asking-price {
@@ -568,10 +573,6 @@ button {
 
   .detail-title {
     font-size: clamp(32px, 7vw, 48px);
-  }
-
-  .detail-heading .bot-badge {
-    margin-top: 12px;
   }
 
   .detail-summary .asking-price {

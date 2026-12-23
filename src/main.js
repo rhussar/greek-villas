@@ -244,10 +244,13 @@ function bindGallery(card) {
 
 function propertyLocation(property) {
   const { area, island } = property;
-  return `<p class="place">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
-          ${escapeHtml(area)}, ${escapeHtml(island)}
-        </p>`;
+  return `<div class="listing-info">
+    <p class="place">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
+      ${escapeHtml(area)}, ${escapeHtml(island)}
+    </p>
+    ${researchedBadge(property)}
+  </div>`;
 }
 
 function propertyPriceAndSpecs(property) {
@@ -283,7 +286,6 @@ function homeCard(property, index) {
           ${heartButton(slug, "index-action")}
           ${passButton(slug, "index-action")}
         </div>
-        ${researchedBadge(property)}
       </div>
     </article>`;
 }
@@ -390,7 +392,6 @@ function renderProperty(property) {
           <div class="detail-heading">
             <h1 class="detail-title">${escapeHtml(property.title)}</h1>
             ${propertyLocation(property)}
-            ${researchedBadge(property)}
           </div>
           <div class="detail-summary">
             ${propertyPriceAndSpecs(property)}
