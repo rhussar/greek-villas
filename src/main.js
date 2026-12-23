@@ -1,5 +1,7 @@
 import "./styles.css";
+import { escapeHtml } from "./html.js";
 import { createLightbox } from "./lightbox.js";
+import { photoCaptionHtml, photoCaptionText } from "./photo-captions.js";
 import { mapLegendHtml, renderMap } from "./map.js";
 import { listingContact } from "./data/agency-contacts.js";
 import {
@@ -51,14 +53,6 @@ const BOT_ICONS = {
 };
 
 const RONAN_BOT_NAME = /^(?:greece house scout|ronan(?: hussar)?(?:['’]s)?(?: (?:grok )?bot)?)$/i;
-
-function escapeHtml(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 function propertyBySlug(slug) {
   return data.properties.find((property) => property.slug === slug);
@@ -142,17 +136,17 @@ function passButton(slug, extraClass = "") {
 function photoFigure(photo, index, extraClass = "") {
   return `
     <figure class="photo-figure ${extraClass}">
-      <button class="photo-button" type="button" data-photo="${index}" aria-label="${escapeHtml(photo.caption || `Open photograph ${index + 1}`)}">
+      <button class="photo-button" type="button" data-photo="${index}" aria-label="${escapeHtml(photoCaptionText(photo) || `Open photograph ${index + 1}`)}">
         <img
           class="stream-photo"
           src="${escapeHtml(photo.src)}"
           width="${photo.width || ""}"
           height="${photo.height || ""}"
-          alt="${escapeHtml(photo.caption || "")}"
+          alt="${escapeHtml(photoCaptionText(photo))}"
           loading="${index === 0 ? "eager" : "lazy"}"
         />
       </button>
-      ${photo.caption ? `<figcaption class="photo-caption">${escapeHtml(photo.caption)}</figcaption>` : ""}
+      ${photoCaptionText(photo) ? `<figcaption class="photo-caption">${photoCaptionHtml(photo)}</figcaption>` : ""}
     </figure>
   `;
 }
@@ -183,7 +177,7 @@ function gallery(property, eager) {
     <div class="gallery" role="group" aria-label="${escapeHtml(title)} photos">
       <div class="gallery-stage">
         <button class="gallery-open" type="button" aria-label="Enlarge photo of ${escapeHtml(title)}">
-          <img class="gallery-image" src="${escapeHtml(hero.src)}" alt="${escapeHtml(hero.caption || title)}" loading="${eager ? "eager" : "lazy"}">
+          <img class="gallery-image" src="${escapeHtml(hero.src)}" alt="${escapeHtml(photoCaptionText(hero) || title)}" loading="${eager ? "eager" : "lazy"}">
           <span class="photo-count" aria-live="polite">${heroIndex + 1} / ${photos.length}</span>
           <svg class="expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
         </button>
@@ -209,7 +203,7 @@ function bindGallery(card) {
       const start = Math.min(Math.floor(index / 5) * 5, Math.max(0, photos.length - 5));
       previews.innerHTML = photos.slice(start, start + 5).map((photo, i) => `
         <button type="button" data-preview="${start + i}" aria-label="Show photo ${start + i + 1}">
-          <img src="${escapeHtml(photo.src)}" loading="lazy" alt="${escapeHtml(photo.caption || "")}">
+          <img src="${escapeHtml(photo.src)}" loading="lazy" alt="${escapeHtml(photoCaptionText(photo))}">
         </button>`).join("");
     }
     for (const button of previews.children) {
@@ -220,7 +214,7 @@ function bindGallery(card) {
   function show(next) {
     index = (next + photos.length) % photos.length;
     image.src = photos[index].src;
-    image.alt = photos[index].caption || "";
+    image.alt = photoCaptionText(photos[index]);
     card.querySelector(".photo-count").textContent = `${index + 1} / ${photos.length}`;
     updatePreviews();
   }
@@ -321,10 +315,10 @@ function blueprintsSection(property) {
     .map(
       (plan, index) => `
         <figure class="photo-figure">
-          <button class="photo-button" type="button" data-blueprint="${index}" aria-label="${escapeHtml(plan.caption || `Open floor plan ${index + 1}`)}">
-            <img class="stream-photo" src="${escapeHtml(plan.src)}" alt="${escapeHtml(plan.caption || "")}" />
+          <button class="photo-button" type="button" data-blueprint="${index}" aria-label="${escapeHtml(photoCaptionText(plan) || `Open floor plan ${index + 1}`)}">
+            <img class="stream-photo" src="${escapeHtml(plan.src)}" alt="${escapeHtml(photoCaptionText(plan))}" />
           </button>
-          ${plan.caption ? `<figcaption class="photo-caption">${escapeHtml(plan.caption)}</figcaption>` : ""}
+          ${photoCaptionText(plan) ? `<figcaption class="photo-caption">${photoCaptionHtml(plan)}</figcaption>` : ""}
         </figure>
       `,
     )
@@ -410,10 +404,10 @@ function renderProperty(property) {
           src="${escapeHtml(hero.src)}"
           width="${hero.width || ""}"
           height="${hero.height || ""}"
-          alt="${escapeHtml(hero.caption || "")}"
+          alt="${escapeHtml(photoCaptionText(hero))}"
         />
       </button>
-      ${hero.caption ? `<p class="photo-caption detail-hero-caption">${escapeHtml(hero.caption)}</p>` : ""}
+      ${photoCaptionText(hero) ? `<p class="photo-caption detail-hero-caption">${photoCaptionHtml(hero)}</p>` : ""}
       <section class="overview">
         <h2 class="section-heading">The residence</h2>
         <p class="overview-copy">${escapeHtml(property.overview)}</p>
@@ -431,10 +425,10 @@ function renderProperty(property) {
             src="${escapeHtml(viewPhoto.src)}"
             width="${viewPhoto.width || ""}"
             height="${viewPhoto.height || ""}"
-            alt="${escapeHtml(viewPhoto.caption || "")}"
+            alt="${escapeHtml(photoCaptionText(viewPhoto))}"
           />
         </button>
-        ${viewPhoto.caption ? `<p class="photo-caption view-caption">${escapeHtml(viewPhoto.caption)}</p>` : ""}
+        ${photoCaptionText(viewPhoto) ? `<p class="photo-caption view-caption">${photoCaptionHtml(viewPhoto)}</p>` : ""}
       </section>`
           : ""
       }

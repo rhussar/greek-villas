@@ -55,13 +55,15 @@
           "src": "/photos/blue-wave/04.jpg",
           "width": 1800,
           "height": 1201,
-          "caption": "Bedroom with a painted wall niche"
+          "caption": "Painted wall niche and white ceiling beams",
+          "roomLabel": "Bedroom #1"
         },
         {
           "src": "/photos/blue-wave/05.jpg",
           "width": 1800,
           "height": 1201,
-          "caption": "Bedroom with a round wall mirror"
+          "caption": "Round wall mirror and pale blue door",
+          "roomLabel": "Bedroom #2"
         },
         {
           "src": "/photos/blue-wave/06.jpg",
@@ -285,7 +287,8 @@
           "src": "/photos/kamari/04.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bedroom with a beamed ceiling"
+          "caption": "Dark ceiling beams and terrace door",
+          "roomLabel": "Bedroom #1"
         },
         {
           "src": "/photos/kamari/05.jpg",
@@ -447,49 +450,57 @@
           "src": "/photos/kamari/31.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bedroom with a beamed ceiling"
+          "caption": "View toward the raised entry and en-suite",
+          "roomLabel": "Bedroom #1"
         },
         {
           "src": "/photos/kamari/32.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Twin beds under dark beams"
+          "caption": "Double bed beside the dark stone shower enclosure",
+          "roomLabel": "Bedroom #1"
         },
         {
           "src": "/photos/kamari/33.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Stone bathroom with vessel sinks"
+          "caption": "Walk-in shower and double stone vanity",
+          "roomLabel": "Bedroom #1 en-suite"
         },
         {
           "src": "/photos/kamari/34.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bathroom vanity and stone wall"
+          "caption": "Double vanity looking through to the bedroom",
+          "roomLabel": "Bedroom #1 en-suite"
         },
         {
           "src": "/photos/kamari/35.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bedroom with wardrobe and chair"
+          "caption": "Built-in wardrobe and chair by the terrace door",
+          "roomLabel": "Bedroom #1"
         },
         {
           "src": "/photos/kamari/36.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bedroom opening to the terrace"
+          "caption": "Double bed and doors opening to the terrace",
+          "roomLabel": "Bedroom #1"
         },
         {
           "src": "/photos/kamari/37.jpg",
           "width": 1200,
           "height": 799,
-          "caption": "Bedroom with a stone floor"
+          "caption": "Grey bedding and a stone floor",
+          "roomLabel": "Bedroom #2"
         },
         {
           "src": "/photos/kamari/38.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bedroom with a beamed ceiling"
+          "caption": "View toward the white wardrobe and doorway",
+          "roomLabel": "Bedroom #2"
         }
       ],
       "agency": "ORIONS Real Estate",
@@ -562,13 +573,15 @@
           "src": "/photos/drios/04.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bedroom with garden doors"
+          "caption": "Double bed and garden doors",
+          "roomLabel": "Bedroom #1"
         },
         {
           "src": "/photos/drios/05.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bathroom with a walk-in shower"
+          "caption": "Walk-in shower and vessel sink",
+          "roomLabel": "Bathroom #1"
         },
         {
           "src": "/photos/drios/06.jpg",
@@ -628,37 +641,43 @@
           "src": "/photos/drios/15.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bedroom with a glass garden door"
+          "caption": "Single bed, wooden wardrobe and garden doors",
+          "roomLabel": "Bedroom #2"
         },
         {
           "src": "/photos/drios/16.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Single bedroom with a wood wardrobe"
+          "caption": "Single bed beside the wooden wardrobe",
+          "roomLabel": "Bedroom #2"
         },
         {
           "src": "/photos/drios/17.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bedroom with a daybed and wardrobe"
+          "caption": "Closer view of the single bed and chest of drawers",
+          "roomLabel": "Bedroom #2"
         },
         {
           "src": "/photos/drios/18.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bathroom with a vessel sink"
+          "caption": "Vessel sink, round mirror and toilet",
+          "roomLabel": "Bathroom #1"
         },
         {
           "src": "/photos/drios/19.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bedroom with striped bedding"
+          "caption": "Double bed with striped throw and two windows",
+          "roomLabel": "Bedroom #1"
         },
         {
           "src": "/photos/drios/20.jpg",
           "width": 1200,
           "height": 800,
-          "caption": "Bedroom with wardrobe and doorway"
+          "caption": "Reverse view toward the doorway and dresser",
+          "roomLabel": "Bedroom #1"
         },
         {
           "src": "/photos/drios/21.jpg",

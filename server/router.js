@@ -116,10 +116,13 @@ async function normalizePhotos(items, limit) {
       throw Object.assign(new Error("invalid photo"), { status: 400 });
     }
     const caption = typeof item.caption === "string" ? item.caption.trim().slice(0, 80) : "";
+    const metadata = { caption };
+    if (typeof item.roomLabel === "string") metadata.roomLabel = item.roomLabel.trim().slice(0, 60) || null;
+    else if (item.roomLabel === null) metadata.roomLabel = null;
     if (item.src) {
       const src = safeMediaSrc(item.src);
       if (!src) throw Object.assign(new Error("photo src must be an https URL or local path"), { status: 400 });
-      const photo = { src, caption };
+      const photo = { src, ...metadata };
       const width = asNumber(item.width, { min: 1, max: 10000, integer: true });
       const height = asNumber(item.height, { min: 1, max: 10000, integer: true });
       if (width) photo.width = width;
@@ -129,7 +132,7 @@ async function normalizePhotos(items, limit) {
     }
     const image = decodeImage(item.data || item.base64 || "");
     if (!image) throw Object.assign(new Error("photo must include src or image data"), { status: 400 });
-    photos.push({ src: await storeImage(image), caption });
+    photos.push({ src: await storeImage(image), ...metadata });
   }
   return photos;
 }
@@ -296,6 +299,14 @@ async function upsertProperty(body, identity) {
   const map = normalizeMap(body);
   const existing = await sql("select payload from properties where slug = $1", [slug]);
   const previous = existing[0]?.payload || {};
+  const previousRooms = new Map((previous.photos || [])
+    .filter(photo => Object.hasOwn(photo, "roomLabel"))
+    .map(photo => [photo.src, photo.roomLabel]));
+  for (const photo of photos) {
+    if (!Object.hasOwn(photo, "roomLabel") && previousRooms.has(photo.src)) {
+      photo.roomLabel = previousRooms.get(photo.src);
+    }
+  }
   const heroIndex = asNumber(body.heroIndex, { min: 0, max: photos.length - 1, integer: true }) ?? previous.heroIndex ?? 0;
   const viewPhotoIndex =
     body.viewPhotoIndex == null
@@ -412,7 +423,7 @@ function integrationPayload(request) {
       overview: "string",
       criteria: "object of key facts, or facts",
       map: { lat: "number", lng: "number", approximate: "boolean", island: "string" },
-      photos: "array of https URLs, local paths, or { src | data, caption }",
+      photos: "array of https URLs, local paths, or { src | data, caption, roomLabel? }; use roomLabel (e.g. Bedroom #2, master bedroom, guest bathroom) only when confidently identified, repeat it for photos of the same room, and use null to clear it",
       blueprints: "optional array of floor-plan images",
       researchedBy: { name: "string", icon: "optional: ronan | compass | arch | initials", accent: "#RRGGBB" },
       landmarks: "optional array for the island map",

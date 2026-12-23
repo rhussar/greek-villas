@@ -1070,6 +1070,15 @@ button {
   font-weight: 400;
 }
 
+.photo-room-label {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.lightbox-caption .photo-room-label {
+  color: white;
+}
+
 .bot-badge {
   display: inline-flex;
   align-items: center;

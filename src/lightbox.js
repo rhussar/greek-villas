@@ -1,3 +1,5 @@
+import { photoCaptionHtml, photoCaptionText } from "./photo-captions.js";
+
 const MAX_SCALE = 6;
 
 export function createLightbox() {
@@ -121,10 +123,10 @@ export function createLightbox() {
     index = (i + photos.length) % photos.length;
     const photo = currentPhoto();
     image.src = photo.src;
-    image.alt = photo.caption || "";
+    image.alt = photoCaptionText(photo);
     counter.textContent = `${index + 1} / ${photos.length}`;
-    caption.textContent = photo.caption || "";
-    caption.hidden = !photo.caption;
+    caption.innerHTML = photoCaptionHtml(photo);
+    caption.hidden = !photoCaptionText(photo);
     if (image.complete) resetView();
     else image.onload = resetView;
   }
