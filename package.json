@@ -1,0 +1,19 @@
+{
+  "name": "greece-house-scout",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4173",
+    "build": "vite build && node scripts/migrate.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4173"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "leaflet": "^1.9.4",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "vite": "^6.3.5"
+  }
+}

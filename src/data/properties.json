@@ -1,0 +1,835 @@
+{
+  "title": "Greece House Scout",
+  "properties": [
+    {
+      "slug": "blue-wave",
+      "title": "Blue Wave",
+      "island": "Naxos",
+      "area": "Mikri Vigla",
+      "locationLine": "Naxos · Mikri Vigla",
+      "priceEur": 1800000,
+      "priceLabel": "€1,800,000",
+      "specLine": "4 Beds · 4 Baths · 150 m² · 1,050 m² Plot",
+      "listingUrl": "https://sothebysrealty.gr/properties/blue-wave/",
+      "note": null,
+      "heroIndex": 0,
+      "viewPhotoIndex": 11,
+      "viewNote": "West-facing infinity pool, looking straight out to the sunset horizon.",
+      "facts": {
+        "windSpot": "Mikri Vigla and Orkos are the wind beaches; the listing places Orkos 0.2 km away.",
+        "villageWalk": "The listing claims a walk to restaurants and coffee, but the route still needs a broker pin.",
+        "airport": "Naxos airport is 7 km, about 10–15 minutes by car.",
+        "orientation": "West-facing, with open sunset views over the sea. The hillside is exposed to the meltemi.",
+        "architecture": "Whitewashed volumes step down the rock, with pergolas and stone terraces — handsome, not yet at La Punta’s courtyard standard.",
+        "caveats": "Asking price is unconfirmed on the agency site, and the west slope will feel the summer wind.",
+        "verifyWithBroker": "Exact pin, walking route, €1.8M price, permits, plot boundaries, and floor plans."
+      },
+      "map": {
+        "island": "naxos",
+        "lat": 37.0325,
+        "lng": 25.3732,
+        "approximate": true,
+        "approxLabel": "Approximate area — pin pending broker",
+        "approxRadiusM": 900
+      },
+      "photos": [
+        {
+          "src": "/photos/blue-wave/01.jpg",
+          "width": 1800,
+          "height": 1202,
+          "caption": "Sunset over the infinity pool terrace"
+        },
+        {
+          "src": "/photos/blue-wave/02.jpg",
+          "width": 1800,
+          "height": 1201,
+          "caption": "Evening lights around the pool"
+        },
+        {
+          "src": "/photos/blue-wave/03.jpg",
+          "width": 1800,
+          "height": 1201,
+          "caption": "Rooftop lounge facing the sea"
+        },
+        {
+          "src": "/photos/blue-wave/04.jpg",
+          "width": 1800,
+          "height": 1201,
+          "caption": "Bedroom with a painted wall niche"
+        },
+        {
+          "src": "/photos/blue-wave/05.jpg",
+          "width": 1800,
+          "height": 1201,
+          "caption": "Bedroom with a round wall mirror"
+        },
+        {
+          "src": "/photos/blue-wave/06.jpg",
+          "width": 1800,
+          "height": 1201,
+          "caption": "Kitchen and dining table by the window"
+        },
+        {
+          "src": "/photos/blue-wave/07.jpg",
+          "width": 1800,
+          "height": 1201,
+          "caption": "Living room sofa and circular wall art"
+        },
+        {
+          "src": "/photos/blue-wave/08.jpg",
+          "width": 1800,
+          "height": 1201,
+          "caption": "Open stair and lower living space"
+        },
+        {
+          "src": "/photos/blue-wave/09.jpg",
+          "width": 1800,
+          "height": 1201,
+          "caption": "Concrete shower and stone basin"
+        },
+        {
+          "src": "/photos/blue-wave/10.jpg",
+          "width": 1800,
+          "height": 1201,
+          "caption": "Fireplace lounge toward the kitchen"
+        },
+        {
+          "src": "/photos/blue-wave/11.jpg",
+          "width": 1800,
+          "height": 1201,
+          "caption": "Sunset table on the upper terrace"
+        },
+        {
+          "src": "/photos/blue-wave/12.jpg",
+          "width": 1800,
+          "height": 1201,
+          "caption": "Infinity pool edge at sunset"
+        }
+      ],
+      "agency": "Greece Sotheby's International Realty",
+      "agencyShort": "Greece Sotheby's",
+      "overview": "Blue Wave is the most immediately livable of the four: a furnished, turnkey house on the rocky west coast of Naxos, with a top-deck infinity pool open to the sunset. The setting is the draw — Orkos is listed at 0.2 km, and Mikri Vigla is the wind beach just south. Against La Punta Villa, the architecture is attractive and well sited, though simpler: stepped white volumes and terraces rather than a courtyard composition.",
+      "bedrooms": 4,
+      "bathrooms": 4,
+      "interiorSqm": 150,
+      "plotSqm": 1050,
+      "pool": "Infinity Pool",
+      "timeline": "Turnkey",
+      "blueprints": [],
+      "researchedBy": {
+        "name": "Greece House Scout",
+        "icon": "compass",
+        "accent": "#3d7f90"
+      }
+    },
+    {
+      "slug": "agkairia",
+      "title": "New Cycladic Estate on the Hills of Agkairia",
+      "island": "Paros",
+      "area": "Agkairia",
+      "locationLine": "Paros · Agkairia",
+      "priceEur": 1650000,
+      "priceLabel": "€1,650,000",
+      "specLine": "4 Beds · 4 Baths · 252 m² · 6,735 m² Plot",
+      "listingUrl": "https://www.parislondonparos.com/en/properties/850PLP",
+      "note": "Under construction (est. 2028) · Architectural renders + final site photo",
+      "heroIndex": 0,
+      "viewPhotoIndex": 9,
+      "viewNote": "From the hillside plot, looking across the bay toward Antiparos.",
+      "facts": {
+        "windSpot": "Pounta is estimated at 10–15 minutes by car — farther than a short hop, and still to be timed from the pin.",
+        "villageWalk": "Walking distance to Alyki or Agkairia is unknown until the broker confirms the site.",
+        "airport": "Paros airport is 3.2 km, one of the easiest arrivals on the shortlist.",
+        "orientation": "West, looking across the water toward Antiparos for long summer evenings.",
+        "architecture": "Courtyard volumes, stone terraces, and a guest house — the strongest conceptual match to La Punta, still unbuilt.",
+        "caveats": "Under construction to 2028; images are largely renders, and the 24 m² water element may not be a full pool.",
+        "verifyWithBroker": "Exact pin, Pounta drive, village walk, pool, completion date, permits, and floor plans."
+      },
+      "map": {
+        "island": "paros",
+        "lat": 37.009,
+        "lng": 25.14,
+        "approximate": true,
+        "approxLabel": "Approximate area — pin pending broker",
+        "approxRadiusM": 900
+      },
+      "photos": [
+        {
+          "src": "/photos/agkairia/01.jpg",
+          "width": 1685,
+          "height": 934,
+          "caption": "Pool terrace with hillside loungers"
+        },
+        {
+          "src": "/photos/agkairia/02.jpg",
+          "width": 1706,
+          "height": 922,
+          "caption": "Aerial view of the courtyard volumes"
+        },
+        {
+          "src": "/photos/agkairia/03.jpg",
+          "width": 1727,
+          "height": 910,
+          "caption": "White volumes above dry-stone walls"
+        },
+        {
+          "src": "/photos/agkairia/04.jpg",
+          "width": 1685,
+          "height": 934,
+          "caption": "Open living room toward the pool"
+        },
+        {
+          "src": "/photos/agkairia/05.jpg",
+          "width": 1685,
+          "height": 933,
+          "caption": "Stone bathroom with a walk-in shower"
+        },
+        {
+          "src": "/photos/agkairia/06.jpg",
+          "width": 1685,
+          "height": 934,
+          "caption": "Bedroom opening onto the terrace"
+        },
+        {
+          "src": "/photos/agkairia/07.jpg",
+          "width": 1727,
+          "height": 911,
+          "caption": "Bedroom with garden doors"
+        },
+        {
+          "src": "/photos/agkairia/08.jpg",
+          "width": 1660,
+          "height": 948,
+          "caption": "Aerial plan of the estate layout"
+        },
+        {
+          "src": "/photos/agkairia/09.jpg",
+          "width": 1778,
+          "height": 885,
+          "caption": "Stone and white volumes on the slope"
+        },
+        {
+          "src": "/photos/agkairia/10.jpg",
+          "width": 1448,
+          "height": 1086,
+          "caption": "View across the bay to Antiparos"
+        }
+      ],
+      "agency": "Paris London Paros",
+      "agencyShort": "Paris London Paros",
+      "overview": "This new estate on the Agkairia ridgeline is the closest in spirit to La Punta Villa: white volumes following the hill, local stone, dry-stone terraces, a planted courtyard, and a separate guest house. It is still under construction, with delivery aimed at early 2028, and most photographs are architectural renders. The airport is close; Pounta is a drive, and the walk into Alyki or Agkairia remains unconfirmed.",
+      "bedrooms": 4,
+      "bathrooms": 4,
+      "interiorSqm": 252,
+      "plotSqm": 6735,
+      "pool": "Water Element",
+      "timeline": "Est. 2028",
+      "blueprints": [],
+      "researchedBy": {
+        "name": "Greece House Scout",
+        "icon": "compass",
+        "accent": "#3d7f90"
+      }
+    },
+    {
+      "slug": "kamari",
+      "title": "Elegant Stone Villa in Kamari",
+      "island": "Paros",
+      "area": "Kamari",
+      "locationLine": "Paros · Kamari",
+      "priceEur": 2350000,
+      "priceLabel": "€2,350,000",
+      "specLine": "5 Beds · 5.5 Baths · 285 m² · 6,199 m² Plot",
+      "listingUrl": "https://www.orions.gr/property/773",
+      "note": null,
+      "heroIndex": 0,
+      "viewPhotoIndex": 7,
+      "viewNote": "From the pool terrace, open sea views toward the south-west horizon.",
+      "facts": {
+        "windSpot": "Pounta is roughly 11 km and about 17 minutes by car — a drive, not a short hop.",
+        "villageWalk": "The listing places the village 2.9 km away, beyond an easy walk.",
+        "airport": "Paros airport is a few minutes’ drive from south Paros.",
+        "orientation": "South-west, with open sea views toward sunset and Antiparos.",
+        "architecture": "Local stone volumes by a renowned architect — the most convincing built house on the Paros shortlist.",
+        "caveats": "Wind and walk miss the brief on current data, access may include a dirt road, and the price is above €2M.",
+        "verifyWithBroker": "Exact pin, dirt-road access, whether the price is negotiable, and floor plans."
+      },
+      "map": {
+        "island": "paros",
+        "lat": 37.0162,
+        "lng": 25.1519,
+        "approximate": false,
+        "approxLabel": null,
+        "approxRadiusM": null
+      },
+      "photos": [
+        {
+          "src": "/photos/kamari/01.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Long pool facing the hills"
+        },
+        {
+          "src": "/photos/kamari/02.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Dining table under dark timber beams"
+        },
+        {
+          "src": "/photos/kamari/03.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Living room with a stone floor"
+        },
+        {
+          "src": "/photos/kamari/04.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bedroom with a beamed ceiling"
+        },
+        {
+          "src": "/photos/kamari/05.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Stone courtyard and pool beyond"
+        },
+        {
+          "src": "/photos/kamari/06.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Covered terrace beside the pool"
+        },
+        {
+          "src": "/photos/kamari/07.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Loungers along the pool edge"
+        },
+        {
+          "src": "/photos/kamari/08.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Pool terrace toward the sea"
+        },
+        {
+          "src": "/photos/kamari/09.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Outdoor bar under a reed roof"
+        },
+        {
+          "src": "/photos/kamari/10.jpg",
+          "width": 1200,
+          "height": 799,
+          "caption": "Stone doorway opening to the view"
+        },
+        {
+          "src": "/photos/kamari/11.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Living room with white sofas"
+        },
+        {
+          "src": "/photos/kamari/12.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Seating area with round tables"
+        },
+        {
+          "src": "/photos/kamari/13.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Living room opening to the terrace"
+        },
+        {
+          "src": "/photos/kamari/14.jpg",
+          "width": 1200,
+          "height": 799,
+          "caption": "Lounge chairs by the sea windows"
+        },
+        {
+          "src": "/photos/kamari/15.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Kitchen island and dining table"
+        },
+        {
+          "src": "/photos/kamari/16.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Dining table under pendant lights"
+        },
+        {
+          "src": "/photos/kamari/17.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Pool edge and hillside view"
+        },
+        {
+          "src": "/photos/kamari/18.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Infinity edge toward distant hills"
+        },
+        {
+          "src": "/photos/kamari/19.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Outdoor kitchen and dining table"
+        },
+        {
+          "src": "/photos/kamari/20.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Covered dining terrace facing the view"
+        },
+        {
+          "src": "/photos/kamari/21.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Stone path through the garden"
+        },
+        {
+          "src": "/photos/kamari/22.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Shaded lounge with daybeds"
+        },
+        {
+          "src": "/photos/kamari/23.jpg",
+          "width": 1200,
+          "height": 799,
+          "caption": "Covered terrace seating and sea view"
+        },
+        {
+          "src": "/photos/kamari/24.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Villa set into the hillside"
+        },
+        {
+          "src": "/photos/kamari/25.jpg",
+          "width": 1200,
+          "height": 799,
+          "caption": "Approach to the stone house"
+        },
+        {
+          "src": "/photos/kamari/26.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Cypress trees beside stone walls"
+        },
+        {
+          "src": "/photos/kamari/27.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Garden steps and stone terrace"
+        },
+        {
+          "src": "/photos/kamari/28.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Pool with steps and hillside"
+        },
+        {
+          "src": "/photos/kamari/29.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Pool looking toward the valley"
+        },
+        {
+          "src": "/photos/kamari/30.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Stone path toward the sea view"
+        },
+        {
+          "src": "/photos/kamari/31.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bedroom with a beamed ceiling"
+        },
+        {
+          "src": "/photos/kamari/32.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Twin beds under dark beams"
+        },
+        {
+          "src": "/photos/kamari/33.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Stone bathroom with vessel sinks"
+        },
+        {
+          "src": "/photos/kamari/34.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bathroom vanity and stone wall"
+        },
+        {
+          "src": "/photos/kamari/35.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bedroom with wardrobe and chair"
+        },
+        {
+          "src": "/photos/kamari/36.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bedroom opening to the terrace"
+        },
+        {
+          "src": "/photos/kamari/37.jpg",
+          "width": 1200,
+          "height": 799,
+          "caption": "Bedroom with a stone floor"
+        },
+        {
+          "src": "/photos/kamari/38.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bedroom with a beamed ceiling"
+        }
+      ],
+      "agency": "ORIONS Real Estate",
+      "agencyShort": "ORIONS",
+      "overview": "The stone villa in Kamari is the architectural standout: local stone, dark timber ceilings, and a long pool, finished in 2021 and sold furnished. In material quality it can sit above La Punta. The trade-off is practical. Pounta is about seventeen minutes away, the village is 2.9 km, and the asking price sits above the €2 million ceiling unless it proves negotiable.",
+      "bedrooms": 5,
+      "bathrooms": 5.5,
+      "interiorSqm": 285,
+      "plotSqm": 6199,
+      "pool": "Pool",
+      "timeline": "Turnkey",
+      "blueprints": [],
+      "researchedBy": {
+        "name": "Greece House Scout",
+        "icon": "compass",
+        "accent": "#3d7f90"
+      }
+    },
+    {
+      "slug": "drios",
+      "title": "A Retreat Among the Trees",
+      "island": "Paros",
+      "area": "Drios",
+      "locationLine": "Paros · Drios",
+      "priceEur": 1150000,
+      "priceLabel": "€1,150,000",
+      "specLine": "3 Beds · 2 Baths · 171 m² · 532 m² Plot",
+      "listingUrl": "https://www.orions.gr/property/1210",
+      "note": null,
+      "heroIndex": 0,
+      "viewPhotoIndex": 21,
+      "viewNote": "From the upper terrace, the sea sits beyond the garden trees.",
+      "facts": {
+        "windSpot": "Golden Beach Surf Club is 1.4 km, about 3 minutes by car.",
+        "villageWalk": "Drios village is about 0.37 km from the pin — a genuine walk.",
+        "airport": "Paros airport is about 13 km, roughly 21 minutes.",
+        "orientation": "South-east. It does not face the west, so sunset visibility needs checking.",
+        "architecture": "A distinctive non-rectangular Cycladic house in an olive garden — pleasant, not a La Punta courtyard.",
+        "caveats": "Three bedrooms, a small 4 × 2 m pool, and an east-coast wind beach rather than a west-facing sunset.",
+        "verifyWithBroker": "Sunset visibility, pool use, whether the orientation still works for the family, and floor plans."
+      },
+      "map": {
+        "island": "paros",
+        "lat": 37.006,
+        "lng": 25.2257,
+        "approximate": false,
+        "approxLabel": null,
+        "approxRadiusM": null
+      },
+      "photos": [
+        {
+          "src": "/photos/drios/01.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Pool beside the white house"
+        },
+        {
+          "src": "/photos/drios/02.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Living room with a fireplace"
+        },
+        {
+          "src": "/photos/drios/03.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Dining table open to the kitchen"
+        },
+        {
+          "src": "/photos/drios/04.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bedroom with garden doors"
+        },
+        {
+          "src": "/photos/drios/05.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bathroom with a walk-in shower"
+        },
+        {
+          "src": "/photos/drios/06.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Garden seating under a parasol"
+        },
+        {
+          "src": "/photos/drios/07.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Living room toward the dining area"
+        },
+        {
+          "src": "/photos/drios/08.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bright living room with white sofas"
+        },
+        {
+          "src": "/photos/drios/09.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Dining table by the garden doors"
+        },
+        {
+          "src": "/photos/drios/10.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Kitchen with a bright orange fridge"
+        },
+        {
+          "src": "/photos/drios/11.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "White kitchen with wood counters"
+        },
+        {
+          "src": "/photos/drios/12.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Kitchen sink and white cabinets"
+        },
+        {
+          "src": "/photos/drios/13.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Pool terrace and upper balcony"
+        },
+        {
+          "src": "/photos/drios/14.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Curved stair with a woven basket"
+        },
+        {
+          "src": "/photos/drios/15.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bedroom with a glass garden door"
+        },
+        {
+          "src": "/photos/drios/16.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Single bedroom with a wood wardrobe"
+        },
+        {
+          "src": "/photos/drios/17.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bedroom with a daybed and wardrobe"
+        },
+        {
+          "src": "/photos/drios/18.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bathroom with a vessel sink"
+        },
+        {
+          "src": "/photos/drios/19.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bedroom with striped bedding"
+        },
+        {
+          "src": "/photos/drios/20.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Bedroom with wardrobe and doorway"
+        },
+        {
+          "src": "/photos/drios/21.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Pool framed by garden trees"
+        },
+        {
+          "src": "/photos/drios/22.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Upper terrace looking over trees"
+        },
+        {
+          "src": "/photos/drios/23.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Terrace daybed against white walls"
+        },
+        {
+          "src": "/photos/drios/24.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Covered terrace with a daybed"
+        },
+        {
+          "src": "/photos/drios/25.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Study with desk and bookshelves"
+        },
+        {
+          "src": "/photos/drios/26.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Piano and chair by the window"
+        },
+        {
+          "src": "/photos/drios/27.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Covered terrace with wicker chairs"
+        },
+        {
+          "src": "/photos/drios/28.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Outdoor shower among the plants"
+        },
+        {
+          "src": "/photos/drios/29.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Garden lounge beside the pool"
+        },
+        {
+          "src": "/photos/drios/30.jpg",
+          "width": 1200,
+          "height": 800,
+          "caption": "Driveway and olive trees"
+        }
+      ],
+      "agency": "ORIONS Real Estate",
+      "agencyShort": "ORIONS",
+      "overview": "A Retreat Among the Trees is the value house: renovated in 2026, a short walk from Drios, and about three minutes from Golden Beach. The architecture is characterful rather than courtyard-led, the pool is small, and the orientation is south-east, so sunset is the open question. It meets the three-bedroom minimum and sits well below the budget ceiling.",
+      "bedrooms": 3,
+      "bathrooms": 2,
+      "interiorSqm": 171,
+      "plotSqm": 532,
+      "pool": "Pool",
+      "timeline": "Turnkey",
+      "blueprints": [],
+      "researchedBy": {
+        "name": "Greece House Scout",
+        "icon": "compass",
+        "accent": "#3d7f90"
+      }
+    }
+  ],
+  "landmarks": {
+    "naxos": [
+      {
+        "name": "Mikri Vigla / Flisvos Kite Center",
+        "shortName": "Mikri Vigla",
+        "lat": 37.028,
+        "lng": 25.3729,
+        "labelDir": "left",
+        "kind": "wind"
+      },
+      {
+        "name": "Orkos",
+        "shortName": "Orkos",
+        "lat": 37.0325,
+        "lng": 25.3732,
+        "labelDir": "right",
+        "kind": "village"
+      },
+      {
+        "name": "Plaka",
+        "shortName": "Plaka",
+        "lat": 37.0468,
+        "lng": 25.3753,
+        "labelDir": "right",
+        "kind": "village"
+      },
+      {
+        "name": "Naxos Airport JNX",
+        "shortName": "JNX",
+        "lat": 37.0811,
+        "lng": 25.3681,
+        "labelDir": "left",
+        "kind": "airport"
+      },
+      {
+        "name": "Chora",
+        "shortName": "Chora",
+        "lat": 37.1021,
+        "lng": 25.3763,
+        "labelDir": "right",
+        "kind": "village"
+      }
+    ],
+    "paros": [
+      {
+        "name": "Pounta / Paros Kite",
+        "shortName": "Pounta",
+        "lat": 37.0317,
+        "lng": 25.0983,
+        "labelDir": "left",
+        "kind": "wind"
+      },
+      {
+        "name": "Golden Beach Surf Club",
+        "shortName": "Golden Beach",
+        "lat": 37.0087,
+        "lng": 25.2348,
+        "labelDir": "right",
+        "kind": "wind"
+      },
+      {
+        "name": "Alyki",
+        "shortName": "Alyki",
+        "lat": 36.9982,
+        "lng": 25.1375,
+        "labelDir": "bottom",
+        "kind": "village"
+      },
+      {
+        "name": "Drios",
+        "shortName": "Drios",
+        "lat": 37.0047,
+        "lng": 25.2236,
+        "labelDir": "bottom",
+        "kind": "village"
+      },
+      {
+        "name": "Kamari",
+        "shortName": "Kamari",
+        "lat": 37.0153,
+        "lng": 25.1486,
+        "labelDir": "top",
+        "kind": "village"
+      },
+      {
+        "name": "Paros Airport PAS",
+        "shortName": "PAS",
+        "lat": 37.0208,
+        "lng": 25.1131,
+        "labelDir": "top",
+        "kind": "airport"
+      }
+    ]
+  }
+}
