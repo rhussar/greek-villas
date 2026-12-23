@@ -1,0 +1,175 @@
+.bot-settings {
+  width: min(740px, calc(100% - 32px));
+  max-width: none;
+  max-height: min(88dvh, 850px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #132c4014;
+  border-radius: 22px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 18px 64px #112a4133;
+}
+
+.bot-settings[open] { display: flex; flex-direction: column; }
+.bot-settings::backdrop { background: rgb(11 31 47 / 30%); }
+.bot-settings [hidden] { display: none; }
+
+.bot-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 16px;
+  padding: 22px 28px 14px;
+}
+
+.bot-settings-header h2 {
+  margin: 0;
+  font: 400 32px/1.12 var(--display);
+  letter-spacing: -.035em;
+}
+
+.bot-settings svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bot-settings-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  color: var(--muted);
+}
+
+.bot-settings-tabs {
+  display: flex;
+  gap: 20px;
+  padding: 0 28px;
+  border-bottom: 1px solid #dce2e5;
+  flex: none;
+}
+
+.bot-settings-tabs button {
+  padding: 12px 2px 11px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.bot-settings-tabs button[aria-pressed="true"] { color: var(--blue); border-color: var(--blue); }
+.bot-settings-body { min-height: 0; overflow: auto; padding: 24px 28px 28px; }
+
+.bot-settings-intro { margin-bottom: 24px; }
+.bot-settings-summary-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.bot-settings-intro h3 { margin: 0 0 5px; font: 400 24px/1.2 var(--display); letter-spacing: -.02em; }
+.bot-settings-intro p, .bot-settings-muted { margin: 0; color: var(--muted); font-size: 14px; }
+
+.bot-settings-secondary, .bot-settings-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  flex: none;
+}
+.bot-settings-secondary { border: 1px solid #cbd5dc; background: transparent; color: var(--blue); }
+.bot-settings-secondary:hover { background: #edf2f5; }
+.bot-settings-primary { background: var(--blue); color: white; }
+.bot-settings-primary:hover { background: #144b7c; }
+.bot-settings button:disabled { opacity: .5; cursor: default; }
+
+.bot-requirements-group { margin-top: 24px; }
+.bot-requirements-group h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.bot-requirements-group dl { margin: 6px 0 0; }
+.bot-requirement {
+  display: grid;
+  grid-template-columns: minmax(120px, 26%) 1fr;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid #dce2e5;
+}
+.bot-requirement dt { font-size: 15px; font-weight: 500; }
+.bot-requirement dd { margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; white-space: pre-line; }
+
+.bot-settings fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.bot-requirement-editor {
+  padding: 16px 0;
+  border-bottom: 1px solid #dce2e5;
+}
+.bot-editor-heading { display: grid; grid-template-columns: 1fr 140px 36px; gap: 10px; align-items: end; margin-bottom: 10px; }
+.bot-requirement-editor label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.bot-requirement-editor input, .bot-requirement-editor textarea, .bot-requirement-editor select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5dc;
+  border-radius: 9px;
+  background: white;
+  color: var(--ink);
+  font: 400 14px/1.5 Inter, system-ui, sans-serif;
+}
+.bot-requirement-editor textarea { min-height: 70px; resize: vertical; }
+.bot-remove { color: var(--muted); min-width: 36px; width: 36px; height: 44px; }
+.bot-remove:hover { color: var(--disliked, #b04042); }
+.bot-settings [data-add-requirement] { margin-top: 15px; }
+.bot-settings-actions {
+  position: sticky;
+  bottom: -28px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 24px -28px -28px;
+  padding: 14px 28px;
+  border-top: 1px solid #dce2e5;
+  background: var(--bg);
+  z-index: 1;
+}
+.bot-settings-actions button { min-height: 44px; padding-inline: 16px; }
+.bot-settings-status { color: var(--blue); font-size: 14px; margin: 12px 0 0; }
+.bot-settings-actions .bot-settings-status { flex: 1 1 160px; margin: 0; }
+.bot-settings-status:empty { display: none; }
+.bot-settings-error { color: var(--disliked, #b04042); font-size: 14px; }
+
+.bot-api-section { margin-top: 25px; padding-top: 18px; border-top: 1px solid #dce2e5; }
+.bot-api-section h3 { margin: 0 0 9px; font-size: 15px; font-weight: 600; }
+.bot-api-section p, .bot-api-section li { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
+.bot-api-section ol { padding-left: 22px; margin: 0; }
+.bot-api-link { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px 0; font-size: 14px; border-bottom: 1px solid #dce2e5; }
+.bot-api-link code, .bot-api-auth { color: var(--blue); font-size: 12px; overflow-wrap: anywhere; }
+.bot-api-link:hover { color: var(--blue); }
+.bot-api-section summary { cursor: pointer; font-size: 14px; font-weight: 500; }
+.bot-api-section pre { max-height: 300px; overflow: auto; background: #edf1f3; border-radius: 9px; padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); font-size: 12px; }
+
+@media (max-width: 560px) {
+  .bot-settings { max-height: calc(100dvh - 28px); }
+  .bot-settings-header { padding: 16px 18px 10px; }
+  .bot-settings-tabs { padding-inline: 18px; gap: 17px; }
+  .bot-settings-body { padding: 18px; }
+  .bot-settings-summary-heading { flex-direction: column; }
+  .bot-requirement { grid-template-columns: 1fr; gap: 4px; }
+  .bot-editor-heading { grid-template-columns: minmax(0, 1fr) 116px 32px; gap: 7px; }
+  .bot-settings-actions { bottom: -18px; margin: 24px -18px -18px; padding: 12px 18px; }
+  .bot-api-link { flex-direction: column; gap: 4px; }
+}

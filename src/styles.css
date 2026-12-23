@@ -1106,7 +1106,10 @@ button {
   font-size: 14px;
   font-weight: 400;
   letter-spacing: 0.01em;
+  text-align: left;
 }
+
+.bot-badge:hover { color: var(--blue); }
 
 .bot-badge-icon {
   display: inline-flex;
@@ -1189,49 +1192,6 @@ button {
 
 .connect-bot:hover {
   text-decoration: underline;
-}
-
-.connect-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(20, 20, 20, 0.28);
-}
-
-.connect-card {
-  width: min(560px, 100%);
-  max-height: 80vh;
-  overflow: auto;
-  padding: 24px;
-  background: #fff;
-}
-
-.connect-close {
-  float: right;
-  font-size: 22px;
-  line-height: 1;
-}
-
-.connect-copy {
-  margin: 0 0 12px;
-  color: #3a3a3a;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.55;
-}
-
-.connect-schema {
-  margin: 16px 0 0;
-  padding: 12px;
-  overflow: auto;
-  background: #f7f7f7;
-  color: #3a3a3a;
-  font-size: 12px;
-  white-space: pre-wrap;
 }
 
 .lightbox-caption {

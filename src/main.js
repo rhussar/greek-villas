@@ -5,6 +5,7 @@ import { photoCaptionHtml, photoCaptionText } from "./photo-captions.js";
 import { mapLegendHtml, renderMap } from "./map.js";
 import { listingContact } from "./data/agency-contacts.js";
 import { openListingRequests } from "./listing-requests.js";
+import { openBotSettings } from "./bot-settings.js";
 import { bindHomeFilter, filterMenuHtml } from "./filter-dropdown.js";
 import {
   getReaction,
@@ -91,7 +92,7 @@ function header() {
 function footer() {
   return `
     <footer class="site-footer">
-      <button class="connect-bot" type="button" data-connect-bot>Connect a Bot</button>
+      <button class="connect-bot" type="button" data-bot-settings>Bot settings</button>
     </footer>
   `;
 }
@@ -107,10 +108,10 @@ function researchedBadge(property) {
     ? `<img src="/bots/ronan.png" width="24" height="24" alt="">`
     : (Object.hasOwn(BOT_ICONS, bot.icon) ? BOT_ICONS[bot.icon] : escapeHtml(initials));
   return `
-    <span class="bot-badge" style="--bot-accent: ${accent}" title="Added by ${escapeHtml(name)}">
+    <button type="button" class="bot-badge" data-bot-settings style="--bot-accent: ${accent}" aria-label="Bot settings, added by ${escapeHtml(name)}" title="Bot settings · Added by ${escapeHtml(name)}">
       <span class="bot-badge-icon ${isRonan ? "bot-badge-portrait" : ""}" aria-hidden="true">${icon}</span>
       ${escapeHtml(name)}
-    </span>
+    </button>
   `;
 }
 
@@ -545,37 +546,6 @@ function render() {
   renderMissing();
 }
 
-async function openConnectBot() {
-  const existing = document.querySelector(".connect-modal");
-  if (existing) existing.remove();
-  const modal = document.createElement("div");
-  modal.className = "connect-modal";
-  modal.innerHTML = `
-    <div class="connect-card" role="dialog" aria-modal="true" aria-label="Connect a Bot">
-      <button class="connect-close" type="button" aria-label="Close">×</button>
-      <h2 class="section-heading">Connect a Bot</h2>
-      <p class="connect-copy">Loading the submission details…</p>
-    </div>
-  `;
-  document.body.appendChild(modal);
-  modal.querySelector(".connect-close").addEventListener("click", () => modal.remove());
-  modal.addEventListener("click", (event) => {
-    if (event.target === modal) modal.remove();
-  });
-  try {
-    const response = await fetch("/api/integration");
-    const info = await response.json();
-    modal.querySelector(".connect-copy").outerHTML = `
-      <p class="connect-copy">POST a property to <code>${escapeHtml(info.post)}</code> with <code>Authorization: Bearer</code> and the ingest token from App Secrets.</p>
-      <p class="connect-copy">${escapeHtml(info.note)}</p>
-      ${info.listingRequestInstructions ? `<p class="connect-copy">${escapeHtml(info.listingRequestInstructions)}</p>` : ""}
-      <pre class="connect-schema">${escapeHtml(JSON.stringify(info.schema, null, 2))}</pre>
-    `;
-  } catch {
-    modal.querySelector(".connect-copy").textContent = "The integration details could not be loaded.";
-  }
-}
-
 bindHomeFilter(id => {
   if (id !== currentFilter().id) navigate(id === "all" ? "/" : `/?view=${encodeURIComponent(id)}`);
 });
@@ -593,9 +563,9 @@ document.addEventListener("click", (event) => {
     return;
   }
 
-  const connect = event.target.closest("[data-connect-bot]");
-  if (connect) {
-    openConnectBot();
+  const settings = event.target.closest("[data-bot-settings]");
+  if (settings) {
+    openBotSettings(settings);
     return;
   }
 

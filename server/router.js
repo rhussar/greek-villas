@@ -2,6 +2,7 @@ import { timingSafeEqual, randomUUID } from "node:crypto";
 import { requireIdentity } from "../cursor/identity.js";
 import { sql } from "./db.js";
 import { addListingRequest, fulfillListingRequest, listingRequestForIngest, LISTING_REQUEST_INSTRUCTIONS, pendingListingRequests } from "./listing-requests.js";
+import { BOT_SETTINGS_INSTRUCTIONS, getBotSettings, saveBotSettings } from "./bot-settings.js";
 import { priceLabel, specLine } from "./format.js";
 
 const MAX_BODY_BYTES = 6_000_000;
@@ -10,6 +11,7 @@ const MAX_PHOTOS = 40;
 const MAX_BLUEPRINTS = 12;
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LOCAL_INGEST_TOKEN = "local-dev-ingest";
+const SEARCH_INSTRUCTIONS = [BOT_SETTINGS_INSTRUCTIONS, LISTING_REQUEST_INSTRUCTIONS].join(" ");
 
 function json(data, status = 200) {
   return Response.json(data, {
@@ -403,14 +405,23 @@ async function setReaction(slug, stage, reaction) {
   return reaction;
 }
 
-function integrationPayload(request) {
+function integrationPayload(request, botSettings) {
   const url = new URL(request.url);
   return {
     name: "Greece House Scout",
     post: `${url.origin}/api/properties`,
     auth: "Authorization: Bearer <INGEST_API_TOKEN>",
+    ingestConfigured: Boolean(ingestToken()),
+    botSettings,
+    searchInstructions: SEARCH_INSTRUCTIONS,
     listingRequestInstructions: LISTING_REQUEST_INSTRUCTIONS,
-    note: "This lookbook is private. A caller also needs Grok Bot sign-in or an API key that can open the app.",
+    note: "This lookbook is private. A caller also needs Grok Bot sign-in or an API key that can open the app. Use the ingest token from App Secrets for property submissions.",
+    workflow: [
+      "GET /api/integration to learn the current contract.",
+      "GET /api/bot-settings, GET /api/feedback and GET /api/properties before each search. Apply the current brief, and prioritize pendingListings.",
+      "POST /api/properties with verified property information and actual photographs. Include listingRequestId for a requested home.",
+      "GET the returned property URL or GET /api/properties/:slug to confirm the saved property.",
+    ],
     endpoints: {
       list: "GET /api/properties",
       property: "GET /api/properties/:slug",
@@ -418,6 +429,7 @@ function integrationPayload(request) {
       reaction: "POST /api/properties/:slug/reaction",
       feedback: "GET /api/feedback",
       listingRequests: "GET /api/listing-requests",
+      botSettings: "GET /api/bot-settings",
     },
     schema: {
       title: "string",
@@ -456,6 +468,16 @@ export async function handleApi(request) {
     if (parts[0] !== "api") return json({ error: "not found" }, 404);
     const stage = reactionStage(identity);
 
+    if (parts[1] === "bot-settings" && parts.length === 2) {
+      if (request.method === "GET") {
+        return json({ botSettings: await getBotSettings(stage), searchInstructions: SEARCH_INSTRUCTIONS, integrationUrl: `${url.origin}/api/integration` });
+      }
+      if (request.method === "POST") {
+        if (identity.kind !== "person") return json({ error: "Sign in as a family member to edit bot settings." }, 403);
+        return json({ botSettings: await saveBotSettings(stage, await readBody(request)) });
+      }
+    }
+
     if (parts[1] === "listing-requests" && parts.length === 2) {
       if (request.method === "GET") {
         return json({ pendingListings: await pendingListingRequests(stage), listingRequestInstructions: LISTING_REQUEST_INSTRUCTIONS });
@@ -471,6 +493,8 @@ export async function handleApi(request) {
     if (request.method === "GET" && parts[1] === "properties" && parts.length === 2) {
       return json({
         title: "Greece House Scout",
+        botSettings: await getBotSettings(stage),
+        searchInstructions: SEARCH_INSTRUCTIONS,
         pendingListings: await pendingListingRequests(stage),
         listingRequestInstructions: LISTING_REQUEST_INSTRUCTIONS,
         properties: await getProperties(stage),
@@ -511,6 +535,8 @@ export async function handleApi(request) {
     if (request.method === "GET" && parts[1] === "feedback" && parts.length === 2) {
       const properties = await getProperties(stage);
       return json({
+        botSettings: await getBotSettings(stage),
+        searchInstructions: SEARCH_INSTRUCTIONS,
         pendingListings: await pendingListingRequests(stage),
         listingRequestInstructions: LISTING_REQUEST_INSTRUCTIONS,
         feedback: properties.map((property) => ({
@@ -525,7 +551,7 @@ export async function handleApi(request) {
     }
 
     if (request.method === "GET" && parts[1] === "integration" && parts.length === 2) {
-      return json(integrationPayload(request));
+      return json(integrationPayload(request, await getBotSettings(stage)));
     }
 
     if (request.method === "GET" && parts[1] === "media" && parts.length === 3) {
