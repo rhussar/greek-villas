@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@mapbox/vector-tile": "^3.0.0",
     "leaflet": "^1.9.4",
+    "pbf": "^5.2.1",
     "pg": "^8.23.1"
   },
   "devDependencies": {
