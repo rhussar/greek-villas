@@ -248,14 +248,14 @@ function bindGallery(card) {
   });
 }
 
-function propertyLocation(property) {
+function propertyLocation(property, { showBot = true } = {}) {
   const { area, island } = property;
   return `<div class="listing-info">
     <p class="place">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
       ${escapeHtml(area)}, ${escapeHtml(island)}
     </p>
-    ${researchedBadge(property)}
+    ${showBot ? researchedBadge(property) : ""}
   </div>`;
 }
 
@@ -397,10 +397,11 @@ function renderProperty(property) {
         <div class="detail-meta">
           <div class="detail-heading">
             <h1 class="detail-title">${escapeHtml(property.title)}</h1>
-            ${propertyLocation(property)}
+            ${propertyLocation(property, { showBot: false })}
           </div>
           <div class="detail-summary">
             ${propertyPriceAndSpecs(property)}
+            ${researchedBadge(property)}
           </div>
           ${property.note ? `<p class="note detail-note">${escapeHtml(property.note)}</p>` : ""}
         </div>
