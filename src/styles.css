@@ -279,17 +279,13 @@ button {
 }
 
 .home-title {
-  font-size: clamp(40px, 4.6vw, 76px);
+  font-size: clamp(30px, 2.8vw, 46px);
   text-wrap: balance;
 }
 
 .home-title a:hover,
 .empty a {
   color: var(--blue);
-}
-
-.home-title.long {
-  font-size: clamp(30px, 2.8vw, 46px);
 }
 
 .expand,
@@ -434,8 +430,7 @@ button {
   .gallery { position: relative; top: auto; }
   .gallery-stage { aspect-ratio: 1.75; }
   .home-meta { max-width: none; }
-  .home-title { font-size: 48px; }
-  .home-title.long { font-size: 36px; }
+  .home-title { font-size: 36px; }
   .home-view { max-width: 48ch; margin-top: 18px; }
   .asking-price { margin: 16px 0; }
   .home-actions { margin: 20px 0 16px; }
@@ -452,8 +447,7 @@ button {
   .prev, .photo-count { left: 10px; }
   .next, .expand { right: 10px; }
   .photo-count, .expand { bottom: 10px; }
-  .home-title { font-size: 42px; }
-  .home-title.long { font-size: 29px; }
+  .home-title { font-size: 29px; }
   .listing-info { margin-top: 4px; }
   .place { font-size: 16px; }
   .home-actions { gap: 0; justify-content: space-between; margin: 22px 0 16px; }

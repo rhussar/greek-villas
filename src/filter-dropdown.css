@@ -13,15 +13,14 @@
   min-height: 44px;
   min-width: 156px;
   padding: 0 12px;
-  background: #fff;
+  background: transparent;
   border: 1px solid #d5dce1;
   border-radius: 9px;
-  box-shadow: 0 1px 2px rgb(17 39 55 / 5%);
+  color: var(--ink);
 }
 
 .filter-trigger:hover,
 .filter-trigger[aria-expanded="true"] {
-  background: #fcfcfb;
   border-color: #b9c6cf;
 }
 
@@ -42,6 +41,12 @@
   font-weight: 500;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+.filter-trigger .filter-count {
+  min-width: auto;
+  padding: 0;
+  background: transparent;
 }
 
 .filter-control svg {

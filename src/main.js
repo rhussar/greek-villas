@@ -282,7 +282,7 @@ function homeCard(property, index) {
     <article class="home-card" data-home="${escapeHtml(slug)}" aria-labelledby="title-${escapeHtml(slug)}">
       ${gallery(property, index === 0)}
       <div class="home-meta">
-        <h2 id="title-${escapeHtml(slug)}" class="home-title${title.length > 22 ? " long" : ""}"><a href="${href}" data-link>${escapeHtml(title)}</a></h2>
+        <h2 id="title-${escapeHtml(slug)}" class="home-title"><a href="${href}" data-link>${escapeHtml(title)}</a></h2>
         ${propertyLocation(property)}
         ${propertyPriceAndSpecs(property)}
         ${viewNote ? `<p class="home-view">${escapeHtml(viewNote)}</p>` : ""}
