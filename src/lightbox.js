@@ -10,6 +10,8 @@ export function createLightbox() {
     <div class="lightbox-stage">
       <img class="lightbox-image" alt="" />
     </div>
+    <button class="gallery-arrow prev" type="button" aria-label="Previous photo"></button>
+    <button class="gallery-arrow next" type="button" aria-label="Next photo"></button>
     <div class="lightbox-bar">
       <button class="lightbox-btn lightbox-close" type="button" aria-label="Close">×</button>
       <div class="lightbox-tools">
@@ -28,6 +30,11 @@ export function createLightbox() {
   const counter = root.querySelector(".lightbox-counter");
   const caption = root.querySelector(".lightbox-caption");
 
+  const previous = root.querySelector(".prev");
+  const next = root.querySelector(".next");
+  previous.addEventListener("click", () => show(index - 1));
+  next.addEventListener("click", () => show(index + 1));
+  let opener;
   let photos = [];
   let index = 0;
   let scale = 1;
@@ -123,6 +130,9 @@ export function createLightbox() {
   }
 
   function open(list, startIndex) {
+    opener = document.activeElement;
+    document.getElementById("app").inert = true;
+    previous.hidden = next.hidden = list.length < 2;
     photos = list;
     root.classList.add("is-open");
     document.body.style.overflow = "hidden";
@@ -134,6 +144,8 @@ export function createLightbox() {
     root.classList.remove("is-open");
     document.body.style.overflow = "";
     image.removeAttribute("src");
+    document.getElementById("app").inert = false;
+    opener?.focus({ preventScroll: true });
   }
 
   function isOpen() {
