@@ -81,7 +81,7 @@ function navigate(path) {
 function header() {
   return `
     <header class="site-header">
-      <h1><a class="site-title" href="/" data-link><img src="/favicon.svg" width="42" height="46" alt="">${escapeHtml(data.title)}</a></h1>
+      <h1><a class="site-title" href="/" data-link>${escapeHtml(data.title)}</a></h1>
       <nav aria-label="Filter homes">${filterLinks()}</nav>
     </header>
   `;

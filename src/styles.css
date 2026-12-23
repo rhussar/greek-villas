@@ -91,10 +91,6 @@ button {
   letter-spacing: -0.035em;
 }
 
-.site-title {
-  gap: 12px;
-}
-
 .site-header nav {
   gap: 12px;
 }
@@ -413,7 +409,6 @@ button {
   .site-header { flex-direction: column; align-items: start; padding: 14px 0 8px; gap: 10px; margin-bottom: 8px; }
   .site-header nav { width: 100%; justify-content: space-between; }
   .site-header nav a { gap: 6px; padding-inline: 10px; min-height: 44px; }
-  .site-title img { width: 34px; height: auto; }
   .gallery-stage { aspect-ratio: 1.44; }
   .previews { margin-top: 12px; gap: 9px; }
   .gallery-arrow { width: 44px; height: 44px; top: calc(50% - 22px); }
