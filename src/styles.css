@@ -142,7 +142,7 @@ button {
 .add-listing-btn:hover { background: var(--tint); }
 .add-listing-btn svg { width: 23px; height: 23px; }
 
-.asking-price span {
+.asking-price > .availability-label {
   color: var(--blue);
   background: var(--tint);
   font-size: 14px;
@@ -352,7 +352,7 @@ button {
   font-weight: 500;
 }
 
-.asking-price span {
+.asking-price > .availability-label {
   padding: 5px 12px;
   border-radius: 28px;
   letter-spacing: normal;

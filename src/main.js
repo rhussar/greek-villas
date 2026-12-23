@@ -6,6 +6,7 @@ import { mapLegendHtml, renderMap } from "./map.js";
 import { listingContact } from "./data/agency-contacts.js";
 import { openListingRequests } from "./listing-requests.js";
 import { openBotSettings } from "./bot-settings.js";
+import { bindCurrencyPrices, currencyPriceHtml } from "./currency-price.js";
 import { bindHomeFilter, filterMenuHtml } from "./filter-dropdown.js";
 import {
   getReaction,
@@ -261,9 +262,9 @@ function propertyLocation(property) {
 }
 
 function propertyPriceAndSpecs(property) {
-  const { priceLabel, bedrooms, bathrooms, interiorSqm, plotSqm, timeline } = property;
+  const { bedrooms, bathrooms, interiorSqm, plotSqm, timeline } = property;
   const availability = timeline?.replace(/^turnkey$/i, "Move-in ready").replace(/^Est\.\s*(\d{4})$/i, "Expected completion $1");
-  return `<p class="asking-price">${escapeHtml(priceLabel)}${availability ? `<span>${escapeHtml(availability)}</span>` : ""}</p>
+  return `<p class="asking-price">${currencyPriceHtml(property)}${availability ? `<span class="availability-label">${escapeHtml(availability)}</span>` : ""}</p>
         <ul class="specs">
           <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19V9m20 10v-6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v3h20M4 11V5h16v6M7 11V8h4v3m2 0V8h4v3"/></svg>
             ${bedrooms} bedroom${bedrooms === 1 ? "" : "s"}</li>
@@ -545,6 +546,8 @@ function render() {
   }
   renderMissing();
 }
+
+bindCurrencyPrices();
 
 bindHomeFilter(id => {
   if (id !== currentFilter().id) navigate(id === "all" ? "/" : `/?view=${encodeURIComponent(id)}`);

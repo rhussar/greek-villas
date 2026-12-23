@@ -3,6 +3,7 @@ import { requireIdentity } from "../cursor/identity.js";
 import { sql } from "./db.js";
 import { addListingRequest, fulfillListingRequest, listingRequestForIngest, LISTING_REQUEST_INSTRUCTIONS, pendingListingRequests } from "./listing-requests.js";
 import { BOT_SETTINGS_INSTRUCTIONS, getBotSettings, saveBotSettings } from "./bot-settings.js";
+import { getEurUsdRate } from "./exchange-rate.js";
 import { priceLabel, specLine } from "./format.js";
 
 const MAX_BODY_BYTES = 6_000_000;
@@ -467,6 +468,10 @@ export async function handleApi(request) {
     const parts = url.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
     if (parts[0] !== "api") return json({ error: "not found" }, 404);
     const stage = reactionStage(identity);
+
+    if (request.method === "GET" && parts[1] === "exchange-rate" && parts.length === 2) {
+      return json(await getEurUsdRate());
+    }
 
     if (parts[1] === "bot-settings" && parts.length === 2) {
       if (request.method === "GET") {

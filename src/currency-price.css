@@ -1,0 +1,56 @@
+.currency-price {
+  display: inline-block;
+  position: relative;
+  max-width: 100%;
+}
+
+.currency-price-trigger {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.currency-price-trigger:hover {
+  text-decoration: underline;
+  text-decoration-color: rgb(23 42 58 / 30%);
+  text-decoration-style: dotted;
+  text-underline-offset: 5px;
+}
+
+.currency-tooltip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 3;
+  min-width: max-content;
+  max-width: min(260px, 85vw);
+  padding: 12px 14px;
+  border: 1px solid #dae1e5;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 5px 20px rgb(16 36 53 / 13%);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: normal;
+  color: var(--muted);
+}
+
+.currency-tooltip[hidden] { display: none; }
+.currency-tooltip::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0 auto;
+  height: 8px;
+}
+.currency-tooltip-amount {
+  display: block;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.currency-tooltip-note { display: block; margin-top: 4px; font-size: 12px; }
