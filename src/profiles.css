@@ -74,12 +74,6 @@
 .profiles button { justify-content: center; min-height: 44px; min-width: 44px; }
 .profiles [data-edit], .profiles [data-close] { color: var(--muted); }
 .profiles [data-edit]:hover { color: var(--blue); }
-.profile-row { margin-block: 5px; }
-.profile-row [data-choose] { flex: 1; min-width: 0; padding: 8px 12px 8px 8px; justify-content: start; text-align: left; border-radius: 14px; color: var(--ink); }
-.profile-row [aria-pressed="true"] { color: var(--blue); font-weight: 500; }
-.profile-row svg { flex: none; margin-left: auto; }
-.profile-row [data-edit] svg { margin: 0; width: 18px; }
-.profile-row [data-choose] span:nth-child(2) { overflow-wrap: anywhere; }
 .profiles:has(.profile-menu) {
   width: min(312px, 100vw - 28px);
   border-radius: 18px;
@@ -87,9 +81,25 @@
 .profiles .profile-menu { padding: 12px; }
 .profile-menu header { margin-bottom: 4px; padding-inline-start: 8px; }
 .profile-menu h2 { font-size: 24px; }
-.profile-menu .avatar { --size: 36px; }
-.profile-menu .profile-row { gap: 4px; font-size: 14px; }
-.profile-menu .profile-row [data-choose] { border-radius: 9px; }
+.profile-row { gap: 4px; margin-block: 5px; }
+.profile-row .avatar { --size: 36px; }
+.profiles .profile-identity {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  text-align: start;
+}
+.profile-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.profile-identity.profile-readonly { color: var(--muted); }
+.profile-identity[aria-pressed="true"]:not(:hover, :active) { background-color: transparent; }
+.profile-identity > svg { flex: none; margin-inline-start: auto; width: 16px; color: var(--blue); }
+.profile-row [data-edit] svg { width: 16px; height: 16px; }
 .profile-menu .profile-row + .profile-action-group { margin-top: 8px; }
 .profile-action-group {
   padding-top: 3px;
@@ -189,14 +199,6 @@
 .family-vote .words { display: grid; min-width: 0; gap: 1px; }
 .family-vote .words span { font-weight: 400; white-space: pre-wrap; font-size: 15px; line-height: 1.4; color: var(--muted); }
 
-.profile-readonly {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px 8px 8px;
-  color: var(--muted);
-  min-width: 0;
-}
 .profile-access-action { width: 100%; margin-top: 8px; }
 .family-access-label { display: grid; gap: 6px; margin-top: 14px; font-size: 14px; }
 .family-access-label input, .family-access-label select, [data-invite-result] input {

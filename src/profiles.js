@@ -80,14 +80,24 @@ export function openProfiles(profiles, current, onSelect, access, opener) {
   }
 
   function list() {
+    const canSwitch = profiles.filter(profile => profile.canManage).length > 1;
+    const rows = profiles.map((profile, index) => {
+      const selected = profile.id === current?.id;
+      const name = escapeHtml(profile.name);
+      const identity = `${avatar(profile)}<span class="profile-name">${name}</span>`;
+      return `<div class="profile-row">
+        ${profile.canManage && canSwitch
+          ? `<button type="button" class="profile-identity ui-button ui-quiet" data-choose="${index}" aria-pressed="${selected}">
+              ${identity}${selected ? check : ""}
+            </button>`
+          : `<div class="profile-identity${profile.canManage ? "" : " profile-readonly"}">${identity}</div>`}
+        ${profile.canManage
+          ? `<button type="button" class="ui-button ui-icon ui-quiet" data-edit="${index}" aria-label="Edit ${name}">${edit}</button>`
+          : ""}
+      </div>`;
+    }).join("");
     dialog.innerHTML = `<section class="profile-menu">${heading("Family profiles", "ui-quiet")}
-      ${profiles.map((p, i) => `<div class="profile-row">
-        ${p.canManage ? `<button type="button" class="ui-button ui-quiet" data-choose="${i}" aria-pressed="${p.id === current?.id}">
-          ${avatar(p)}<span>${escapeHtml(p.name)}</span>${p.id === current?.id ? check : ""}
-        </button>
-        <button type="button" class="ui-button ui-icon" data-edit="${i}" aria-label="Edit ${escapeHtml(p.name)}">${edit}</button>`
-        : `<div class="profile-readonly">${avatar(p)}<span>${escapeHtml(p.name)}</span></div>`}
-      </div>`).join("")}
+      ${rows}
       <div class="profile-action-group">
         <button class="profile-menu-action ui-button ui-quiet" type="button" data-add-listing aria-haspopup="dialog">${add} Add listing</button>
       </div>
