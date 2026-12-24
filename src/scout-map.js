@@ -1,4 +1,4 @@
-import { bindTrackpadPinch } from "./map-gestures.js";
+import { createPinchMap } from "./map-gestures.js";
 import { escapeHtml } from "./html.js";
 import L from "leaflet";
 import { addCoastalMap, coastalSource } from "./coastal-tiles.js";
@@ -44,16 +44,6 @@ export function previewHtml(property) {
   `;
 }
 
-const PINCH_STRENGTH = 2;
-const WHEEL_PIXELS = 28;
-
-// Keep Leaflet's two-finger tracking and amplify only the pinch scale.
-class PropertyMap extends L.Map {
-  getScaleZoom(scale, fromZoom) {
-    return super.getScaleZoom(this.pinching ? scale ** PINCH_STRENGTH : scale, fromZoom);
-  }
-}
-
 export function createScoutMap(container, options = {}) {
   const {
     onSelect = () => {},
@@ -61,31 +51,15 @@ export function createScoutMap(container, options = {}) {
     onDrawMode = () => {},
   } = options;
 
-  const map = new PropertyMap(container, {
+  const map = createPinchMap(container, {
     scrollWheelZoom: true,
     zoomControl: false,
-    wheelPxPerZoomLevel: WHEEL_PIXELS,
+    wheelPxPerZoomLevel: 28,
     wheelDebounceTime: 20,
     zoomDelta: 1.25,
     minZoom: 4,
     maxZoom: 20,
-    fadeAnimation: false,
     zoomSnap: 0.25,
-  });
-
-  const updateTouches = (event) => {
-    map.pinching = event.touches.length === 2;
-  };
-  const wheelSensitivity = (event) => {
-    map.options.wheelPxPerZoomLevel = event.ctrlKey || event.metaKey
-      ? WHEEL_PIXELS / PINCH_STRENGTH : WHEEL_PIXELS;
-  };
-  L.DomEvent.on(container, "touchstart touchend touchcancel", updateTouches);
-  container.addEventListener("wheel", wheelSensitivity, { capture: true, passive: true });
-  if (!navigator.maxTouchPoints) bindTrackpadPinch(map, PINCH_STRENGTH);
-  map.once("unload", () => {
-    L.DomEvent.off(container, "touchstart touchend touchcancel", updateTouches);
-    container.removeEventListener("wheel", wheelSensitivity, true);
   });
 
   const zoom = L.control.zoom({ position: "topright" }).addTo(map);

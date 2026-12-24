@@ -38,10 +38,8 @@
 .profile-button > .avatar { --size: inherit; box-shadow: none; }
 .profile-button:hover > .avatar { filter: brightness(.96); }
 .profile-button:active > .avatar { filter: brightness(.92); }
-.site-header nav { margin-left: auto; }
 .detail-actions .profile-button { --size: 48px; margin-left: 5px; }
 @media (max-width: 560px) {
-  .site-header h1 { font-size: clamp(22px, 6.8vw, 28px); }
   .detail-actions { gap: 6px; }
 }
 .profiles {

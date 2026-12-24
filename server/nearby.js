@@ -3,6 +3,7 @@ import { KITE_SPOTS } from "./kite-spots.js";
 import { readCoordinates } from "../src/geo.js";
 
 const CACHE_MS = 30 * 24 * 60 * 60 * 1000;
+const PARTIAL_CACHE_MS = 10 * 60 * 1000;
 const USER_AGENT = "GreeceHouseScout/1.0 (nearby lookup; https://github.com/Dataweigh-Dhussar/greek-villas)";
 const OVERPASS_URLS = [
   "https://overpass.openstreetmap.fr/api/interpreter",
@@ -207,7 +208,8 @@ function samePin(row, lat, lng) {
 
 function cacheFresh(row) {
   const fetched = new Date(row.fetched_at).getTime();
-  return Number.isFinite(fetched) && Date.now() - fetched < CACHE_MS;
+  const lifetime = row.payload?.status === "ok" ? CACHE_MS : PARTIAL_CACHE_MS;
+  return Number.isFinite(fetched) && Date.now() - fetched < lifetime;
 }
 
 function completeNearby(nearby) {
@@ -347,15 +349,17 @@ export async function getNearby(property, { refresh = false } = {}) {
 
   if (!refresh && !completeNearby(property.nearbyOverride)) {
     const cached = await readCache(slug, lat, lng);
-    if (cached?.status === "ok" && completeNearby(cached.nearby)) {
+    if (cached?.nearby) {
       const approximate = Boolean(property.map?.approximate);
+      const nearby = mergeNearby(cached.nearby, property.nearbyOverride);
+      const status = completeNearby(nearby) ? "ok" : cached.status;
       return {
         ...cached,
         approximate,
-        nearby: mergeNearby(cached.nearby, property.nearbyOverride),
-        message: approximate
-          ? "Straight-line distances from the approximate pin."
-          : "Straight-line distances from the pin.",
+        nearby,
+        status,
+        message: status !== "ok" ? cached.message : approximate
+          ? "Straight-line distances from the approximate pin." : "Straight-line distances from the pin.",
       };
     }
   }
@@ -365,7 +369,7 @@ export async function getNearby(property, { refresh = false } = {}) {
 
   const task = (async () => {
     const result = await computeNearby(property);
-    if (result.status === "ok") {
+    if (result.nearby) {
       await writeCache(slug, lat, lng, result);
     }
     return result;

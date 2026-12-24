@@ -3,7 +3,12 @@ import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 
 const attribution = '<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
+const rasterUrl = "https://tile.openstreetmap.de/{z}/{x}/{y}.png";
 const tileSize = 512;
+const tileCache = new Map();
+const tileCacheLimit = 12 * 1024 * 1024;
+let tileCacheBytes = 0;
+
 const water = "#7ad4ea";
 const land = {
   rock: "#e9e6da", sand: "#f9eac4", farmland: "#e5efdb", grass: "#c0efda",
@@ -117,7 +122,10 @@ export function addCoastalMap(map, placeMarkers, named = new Set()) {
   map.attributionControl.setPrefix(false);
   const nameLayer = L.DomUtil.create("div", "map-towns leaflet-zoom-hide", map.getPane("overlayPane"));
   let towns = [];
-  const refresh = () => {
+  let refreshFrame;
+  const layoutNames = () => {
+    refreshFrame = undefined;
+    if (nameLayer.hidden) return;
     const frame = map.getContainer().getBoundingClientRect();
     const occupied = Array.from(map.getContainer().querySelectorAll(".leaflet-control"), el => el.getBoundingClientRect());
     const fits = (box, gap, self) => box.left >= frame.left + 5 && box.right <= frame.right - 5 &&
@@ -127,11 +135,17 @@ export function addCoastalMap(map, placeMarkers, named = new Set()) {
     placeMarkers(frame, occupied, fits);
     arrangeTownNames(map, towns, nameLayer, occupied, fits);
   };
+  const refresh = () => {
+    if (!nameLayer.hidden) refreshFrame ??= requestAnimationFrame(layoutNames);
+  };
   addCoastalTiles(map, names => {
     towns = names.filter(place => !named.has(place.name)).sort((a, b) => a.rank - b.rank);
     refresh();
   });
+  map.on("zoomstart", () => { nameLayer.hidden = true; });
+  map.on("zoomend", () => { nameLayer.hidden = false; });
   map.on("moveend", refresh);
+  map.once("unload", () => cancelAnimationFrame(refreshFrame));
   refresh();
   return refresh;
 }
@@ -139,10 +153,17 @@ export function addCoastalMap(map, placeMarkers, named = new Set()) {
 // Both map views use the same versioned tile URLs for this session.
 let source;
 async function loadSource() {
-  const response = await fetch("https://tiles.openfreemap.org/planet");
-  const { tiles, maxzoom } = await response.json();
-  if (!tiles?.[0]) throw new Error("Map source unavailable");
-  return { tiles, maxzoom };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4500);
+  try {
+    const response = await fetch("https://tiles.openfreemap.org/planet", { signal: controller.signal });
+    if (!response.ok) throw new Error("Map source unavailable");
+    const { tiles, maxzoom } = await response.json();
+    if (!tiles?.[0] || !Number.isFinite(maxzoom)) throw new Error("Map source unavailable");
+    return { tiles, maxzoom };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export function coastalSource() {
@@ -153,12 +174,57 @@ export function coastalSource() {
   return source;
 }
 
+async function readTile(url, signal) {
+  const hit = tileCache.get(url);
+  if (hit) {
+    tileCache.delete(url);
+    tileCache.set(url, hit);
+    return hit;
+  }
+
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error("Map tile unavailable");
+  const buffer = await response.arrayBuffer();
+  if (buffer.byteLength <= tileCacheLimit && !tileCache.has(url)) {
+    while (tileCache.size >= 80 || tileCacheBytes + buffer.byteLength > tileCacheLimit) {
+      const [oldest, tile] = tileCache.entries().next().value;
+      tileCache.delete(oldest);
+      tileCacheBytes -= tile.byteLength;
+    }
+    tileCache.set(url, buffer);
+    tileCacheBytes += buffer.byteLength;
+  }
+  return buffer;
+}
+
+async function drawRasterTile(canvas, coords, signal) {
+  const image = new Image();
+  const abort = () => { image.src = L.Util.emptyImageUrl; };
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    image.src = L.Util.template(rasterUrl, coords);
+    await image.decode();
+    if (!signal.aborted) canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+}
+
+const CoastalGrid = L.GridLayer.extend({
+  _abortLoading() {
+    // Mirror Leaflet's raster layer: keep finished tiles as coverage while cancelling obsolete requests.
+    for (const [key, tile] of Object.entries(this._tiles)) {
+      if (tile.coords.z !== this._tileZoom && !tile.loaded) this._removeTile(key);
+    }
+  },
+});
+
 async function addCoastalTiles(map, updateNames) {
   let removed = false;
   map.once("unload", () => { removed = true; });
   const fallback = () => {
     if (removed) return;
-    L.tileLayer("https://tile.openstreetmap.de/{z}/{x}/{y}.png", {
+    L.tileLayer(rasterUrl, {
       maxNativeZoom: 18, maxZoom: map.getMaxZoom(),
       attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
     }).addTo(map);
@@ -170,36 +236,44 @@ async function addCoastalTiles(map, updateNames) {
     const { tiles, maxzoom } = metadata;
     if (removed) return;
     // OpenFreeMap uses 512px tiles, one zoom below Leaflet’s 256px grid.
-    const layer = L.gridLayer({ tileSize, updateWhenIdle: true, updateWhenZooming: false, maxNativeZoom: maxzoom + 1, maxZoom: map.getMaxZoom(), attribution });
+    const layer = new CoastalGrid({
+      tileSize, updateWhenIdle: true, updateWhenZooming: true,
+      maxNativeZoom: maxzoom + 1, maxZoom: map.getMaxZoom(), attribution,
+    });
     const labels = new Map();
-    layer.on("tileunload", ({ tile }) => labels.delete(tile));
-    layer.on("load", () => {
+    const requests = new Map();
+    layer.on("tileunload", ({ tile }) => {
+      requests.get(tile)?.abort();
+      requests.delete(tile);
+      labels.delete(tile);
+    });
+    const refreshNames = () => {
       const zoom = Math.min(Math.round(map.getZoom()), maxzoom + 1);
       updateNames([...labels.values()].filter(tile => tile.z === zoom).flatMap(tile => tile.names));
-    });
+    };
+    layer.on("load", refreshNames);
+    map.on("zoomend", refreshNames);
+    map.once("unload", () => map.off("zoomend", refreshNames));
     layer.createTile = ({ x, y, z }, done) => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = tileSize * Math.min(window.devicePixelRatio || 1, 2);
-      const url = L.Util.template(tiles[0], { x, y, z: z - 1 });
-      fetch(url).then(response => {
-        if (!response.ok) throw new Error("Map tile unavailable");
-        return response.arrayBuffer();
-      }).then(buffer => {
-        if (removed || !canvas.isConnected || !map.hasLayer(layer)) return;
+      const coords = { x, y, z: z - 1 };
+      const controller = new AbortController();
+      const { signal } = controller;
+      requests.set(canvas, controller);
+      const finish = (error) => {
+        requests.delete(canvas);
+        if (!removed && !signal.aborted) done(error, canvas);
+      };
+      readTile(L.Util.template(tiles[0], coords), signal).then(buffer => {
+        if (signal.aborted) return;
         const places = drawTile(canvas, buffer, z);
         labels.set(canvas, { z, names: towns(places, x, y, z) });
-        done(null, canvas);
-      }).catch(error => {
-        if (!removed && map.hasLayer(layer)) done(error, canvas);
-      });
+      }).catch(() => {
+        if (!signal.aborted) return drawRasterTile(canvas, coords, signal);
+      }).then(() => finish(null), finish);
       return canvas;
     };
-    layer.once("tileerror", () => {
-      if (removed) return;
-      map.removeLayer(layer);
-      updateNames([]);
-      fallback();
-    });
     layer.addTo(map);
   } catch {
     fallback();

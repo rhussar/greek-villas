@@ -7,6 +7,7 @@ import sharp from "sharp";
 import seed from "../src/data/properties.json" with { type: "json" };
 import { PHOTO_WIDTHS } from "../src/photo-sizes.js";
 import { sql } from "./db.js";
+import { declaresAiGeneration } from "./photo-provenance.js";
 
 const MAX_DOWNLOAD_BYTES = 12_000_000;
 const MAX_IMAGE_BYTES = 2_500_000;
@@ -153,6 +154,7 @@ async function normalizeImage(bytes) {
     if (!FORMATS.has(metadata.format) || !metadata.width || !metadata.height) {
       throw mediaError("Photos must be JPEG, PNG or WebP images.");
     }
+    const aiGenerated = declaresAiGeneration(metadata.xmp);
     const { data, info } = await image.rotate()
       .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
       .webp({ quality: 82 })
@@ -160,8 +162,8 @@ async function normalizeImage(bytes) {
     if (data.length > MAX_IMAGE_BYTES) throw mediaError("Photo is too large; upload a smaller image.");
     const id = createHash("sha256").update(data).digest("hex");
     return {
-      photo: { src: mediaPath(id), width: info.width, height: info.height },
-      image: { id, contentType: "image/webp", bytes: data },
+      photo: { src: mediaPath(id), width: info.width, height: info.height, ...(aiGenerated && { aiGenerated }) },
+      image: { id, contentType: "image/webp", bytes: data, aiGenerated },
     };
   } catch (error) {
     if (error.status) throw error;
@@ -175,16 +177,16 @@ async function prepareSource(value, deadline) {
   if (src.startsWith("/photos/")) {
     const known = seededPhotos.get(src);
     if (!known) throw mediaError("Local photo path does not exist in the lookbook.");
-    return { photo: { src, width: known.width, height: known.height } };
+    return { photo: { src, width: known.width, height: known.height, ...(known.aiGenerated === true && { aiGenerated: true }) } };
   }
   if (src.startsWith("/api/media/") || src.startsWith("/api/media?")) {
     const id = storedMediaId(src);
     if (!id) throw mediaError("Invalid stored media path.");
-    const [stored] = await sql("select bytes from media where id = $1", [id]);
+    const [stored] = await sql("select bytes, ai_generated from media where id = $1", [id]);
     if (!stored) throw mediaError("Stored photo could not be found.");
     if (/^[a-f0-9]{64}$/.test(id)) {
       const { width, height } = await sharp(stored.bytes).metadata();
-      return { photo: { src: mediaPath(id), width, height } };
+      return { photo: { src: mediaPath(id), width, height, ...(stored.ai_generated && { aiGenerated: true }) } };
     }
     // Older stored media predates image decoding. Validate it on reuse.
     return normalizeImage(stored.bytes);
@@ -205,7 +207,9 @@ export async function preparePhoto(item, deadline) {
   const photo = { ...result.photo, caption: typeof item.caption === "string" ? item.caption.trim().slice(0, 80) : "" };
   if (typeof item.roomLabel === "string") photo.roomLabel = item.roomLabel.trim().slice(0, 60) || null;
   else if (item.roomLabel === null) photo.roomLabel = null;
-  return { ...result, photo };
+  const explicitAiGenerated = typeof item.aiGenerated === "boolean";
+  if (explicitAiGenerated) photo.aiGenerated = item.aiGenerated;
+  return { ...result, photo, explicitAiGenerated };
 }
 
 export async function preparePhotos(items, limit, label, optional = false) {
@@ -229,11 +233,16 @@ export async function preparePhotos(items, limit, label, optional = false) {
 }
 
 export async function saveMedia(query, prepared) {
-  const images = new Map(prepared.filter(item => item.image).map(({ image }) => [image.id, image]));
-  for (const { id, contentType, bytes } of images.values()) {
+  const images = new Map();
+  for (const { image } of prepared) {
+    if (image && !images.get(image.id)?.aiGenerated) images.set(image.id, image);
+  }
+  for (const { id, contentType, bytes, aiGenerated } of images.values()) {
     await query(
-      "insert into media (id, content_type, bytes) values ($1, $2, $3) on conflict (id) do nothing",
-      [id, contentType, bytes],
+      `insert into media (id, content_type, bytes, ai_generated) values ($1, $2, $3, $4)
+       on conflict (id) do update set ai_generated = true
+       where excluded.ai_generated and not media.ai_generated`,
+      [id, contentType, bytes, aiGenerated],
     );
   }
 }

@@ -1,10 +1,10 @@
 import "./styles.css";
 import { hasCoordinates, pointInPolygon, readCoordinates } from "./geo.js";
 import { escapeHtml } from "./html.js";
+import { mapLegendHtml } from "./map-legend.js";
 import { avatar, openProfiles, profileButton, selectedProfile, openFamilyAccess, invitationFromLocation } from "./profiles.js";
 import { createLightbox } from "./lightbox.js";
-import { photoCaptionHtml, photoCaptionText } from "./photo-captions.js";
-import { mapLegendHtml } from "./map-legend.js";
+import { photoAiLabelHtml, photoCaptionHtml, photoCaptionText, photoOpenLabel } from "./photo-captions.js";
 import { BLUEPRINT_SIZES, GALLERY_SIZES, PREVIEW_SIZES, photoSrcset, responsivePhotoAttrs } from "./photo-sizes.js";
 import { listingContact } from "./data/agency-contacts.js";
 import { openBotSettings } from "./bot-settings.js";
@@ -23,6 +23,7 @@ import {
 
 const app = document.getElementById("app");
 const lightbox = createLightbox();
+const mobileHeader = window.matchMedia("(max-width: 560px)");
 let mapInstance = null;
 let mapObserver = null;
 let scoutMap = null;
@@ -33,6 +34,7 @@ let mapMobileView = "map";
 let sidebarOpen = true;
 let currentProfile;
 let familyRevision = 0;
+let headerScrollTop = 0;
 let data = { title: "Greece House Scout", properties: [], landmarks: {}, access: {} };
 const nearbyBySlug = new Map();
 const nearbyInflight = new Map();
@@ -82,21 +84,43 @@ function navigate(path) {
   history.pushState(fromList ? { shortlist: location.pathname + location.search } : {}, "", path);
   render();
   window.scrollTo(0, 0);
+  resetHeaderScroll();
+}
+
+function resetHeaderScroll() {
+  app.classList.remove("header-hidden");
+  headerScrollTop = window.scrollY;
+}
+
+function updateHeaderOnScroll() {
+  if (!mobileHeader.matches) return;
+  const header = app.querySelector("[data-scroll-header]");
+  const bottom = document.documentElement.scrollHeight - window.innerHeight;
+  const top = Math.max(0, Math.min(window.scrollY, bottom));
+  if (!header || top <= header.offsetHeight) {
+    app.classList.remove("header-hidden");
+  } else {
+    if (Math.abs(top - headerScrollTop) < 6) return;
+    app.classList.toggle("header-hidden", top > headerScrollTop);
+  }
+  headerScrollTop = top;
 }
 
 function header(onMap = false) {
   const filter = currentFilter();
   const query = filter.id === "all" ? "" : `?view=${filter.id}`;
   return `
-    <header class="site-header">
+    <header class="site-header"${onMap ? "" : " data-scroll-header"}>
       <h1><a class="site-title" href="/" data-link>${escapeHtml(data.title)}</a></h1>
       <div class="header-controls">
-        <div class="view-switch ui-button ui-glass ui-overlay" role="group" aria-label="Home view">
-          <a class="ui-button ui-icon" href="/${query}" data-link aria-label="List view" title="List view" ${onMap ? "" : 'aria-current="page"'}>
+        <div class="view-switch ui-glass ui-overlay" role="group" aria-label="Home view">
+          <a class="ui-button ${onMap ? "ui-quiet" : "ui-primary"}" href="/${query}" data-link ${onMap ? "" : 'aria-current="page"'}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>
+            List
           </a>
-          <a class="ui-button ui-icon" href="/map${query}" data-link aria-label="Map view" title="Map view" ${onMap ? 'aria-current="page"' : ""}>
+          <a class="ui-button ${onMap ? "ui-primary" : "ui-quiet"}" href="/map${query}" data-link ${onMap ? 'aria-current="page"' : ""}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg>
+            Map
           </a>
         </div>
         ${data.access.family ? `<nav aria-label="Home filters">${filterDropdown()}</nav>` : ""}
@@ -292,7 +316,7 @@ async function loadNearby(slug, { refresh = false } = {}) {
 function photoFigure(photo, index, extraClass = "") {
   return `
     <figure class="photo-figure ${extraClass}">
-      <button class="photo-button" type="button" data-photo="${index}" aria-label="${escapeHtml(photoCaptionText(photo) || `Open photograph ${index + 1}`)}">
+      <button class="photo-button" type="button" data-photo="${index}" aria-label="${photoOpenLabel(photo, photoCaptionText(photo) || `Open photograph ${index + 1}`)}">
         <img
           class="stream-photo"
           ${responsivePhotoAttrs(photo, "100vw")}
@@ -301,6 +325,7 @@ function photoFigure(photo, index, extraClass = "") {
           alt="${escapeHtml(photoCaptionText(photo))}"
           loading="lazy" decoding="async"
         />
+        ${photoAiLabelHtml(photo)}
       </button>
       ${photoCaptionText(photo) ? `<figcaption class="photo-caption">${photoCaptionHtml(photo)}</figcaption>` : ""}
     </figure>
@@ -309,6 +334,7 @@ function photoFigure(photo, index, extraClass = "") {
 
 const filters = [
   { id: "all", label: "All homes", matches: () => true },
+  { id: "new", label: "New", matches: (slug) => getReaction(slug) === null, empty: "No homes left to vote on." },
   { id: "saved", label: "Saved", matches: isFavorite },
   { id: "passed", label: "Passed", matches: isPassed },
 ];
@@ -459,7 +485,7 @@ function renderIndex() {
   const filter = currentFilter();
   const homes = data.properties.filter(({ slug }) => filter.matches(slug));
   const empty = filter.id === "all" ? "No homes yet." :
-    `No ${filter.id} homes yet. <a href="/" data-link>See all homes</a>`;
+    `${filter.empty ?? `No ${filter.id} homes yet.`} <a href="/" data-link>See all homes</a>`;
   app.innerHTML = `${header()}
     <main class="home-list">${homes.map(homeCard).join("") || `<p class="empty">${empty}</p>`}</main>
     ${footer()}`;
@@ -516,7 +542,9 @@ function renderMapList() {
     button.hidden = !mapBoundary;
   });
   if (!visible.length) {
-    list.innerHTML = `<p class="map-list-empty">${mapBoundary ? "No homes sit inside this boundary." : "No homes in the shortlist yet."}</p>`;
+    const empty = mapBoundary ? "No homes sit inside this boundary." :
+      currentFilter().empty ?? "No homes in the shortlist yet.";
+    list.innerHTML = `<p class="map-list-empty">${empty}</p>`;
     return;
   }
   list.innerHTML = visible.map(mapListItem).join("");
@@ -594,18 +622,18 @@ async function renderMapPage() {
     <main class="map-page">
       <aside class="map-list-panel" id="map-sidebar" aria-label="Homes">
         <div class="map-list-toolbar">
-          <button class="sidebar-toggle ui-button ui-icon ui-glass ui-overlay" type="button" data-sidebar-toggle aria-controls="map-sidebar">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="2.5" y="4" width="19" height="16" rx="2.5"/>
-              <path d="M9 4v16"/>
-            </svg>
-          </button>
           <button class="map-text-btn" type="button" data-clear-boundary hidden>Clear boundary</button>
         </div>
         <div class="map-list" data-map-list></div>
       </aside>
       <section class="map-stage" aria-label="Property map">
         <div class="map-stage-tools">
+          <button class="sidebar-toggle ui-button ui-icon ui-glass ui-overlay" type="button" data-sidebar-toggle aria-controls="map-sidebar">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="2.5" y="4" width="19" height="16" rx="2.5"/>
+              <path d="M9 4v16"/>
+            </svg>
+          </button>
           <button class="map-tool-btn ui-button ui-glass ui-overlay" type="button" data-draw-boundary aria-pressed="false">Draw</button>
           <button class="map-tool-btn ui-button ui-glass ui-overlay" type="button" data-clear-boundary hidden>Reset</button>
           <p class="map-draw-hint" data-draw-hint hidden>Drag around an area, then release to filter.</p>
@@ -718,13 +746,22 @@ function agentFooter(property, contact) {
 
 function bindPropertyMap(mapEl, property) {
   if (!mapEl) return;
+  const section = mapEl.closest(".map-section");
+  // Catch page-zoom gestures that start on the heading, margins, or legend.
+  section.addEventListener("wheel", (event) => {
+    if (event.ctrlKey || event.metaKey) event.preventDefault();
+  }, { passive: false });
+  for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+    section.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+  }
   const nearby = loadNearby(property.slug);
   const showMap = async () => {
     try {
       const { renderMap } = await import("./map.js");
       if (!mapEl.isConnected) return;
       mapInstance = renderMap(mapEl, property, data.landmarks[property.map.island] || [], {
-        legend: mapEl.parentElement.querySelector(".map-legend"),
+        retryButton: section.querySelector("[data-retry-nearby]"),
+        routePanel: section.querySelector("#property-map-route"),
         nearby,
         retryNearby: () => loadNearby(property.slug, { refresh: true }),
       });
@@ -775,7 +812,7 @@ function renderProperty(property) {
       </div>
     </div>
     <article>
-      <button class="photo-button detail-hero" type="button" data-photo="${property.heroIndex}" aria-label="Open hero photograph">
+      <button class="photo-button detail-hero" type="button" data-photo="${property.heroIndex}" aria-label="${photoOpenLabel(hero, "Open hero photograph")}">
         <img
           class="hero-photo"
           fetchpriority="high"
@@ -784,6 +821,7 @@ function renderProperty(property) {
           height="${hero.height || ""}"
           alt="${escapeHtml(photoCaptionText(hero))}"
         />
+        ${photoAiLabelHtml(hero)}
       </button>
       <div class="detail-header">
         <div class="detail-meta">
@@ -805,7 +843,7 @@ function renderProperty(property) {
       ${
         viewPhoto
           ? `<section class="view-feature">
-        <button class="photo-button view-photo" type="button" data-photo="${viewIndex}" aria-label="Open the view photograph">
+        <button class="photo-button view-photo" type="button" data-photo="${viewIndex}" aria-label="${photoOpenLabel(viewPhoto, "Open the view photograph")}">
           <img
             class="stream-photo"
             ${responsivePhotoAttrs(viewPhoto, "100vw")}
@@ -814,6 +852,7 @@ function renderProperty(property) {
             alt="${escapeHtml(photoCaptionText(viewPhoto))}"
             loading="lazy" decoding="async"
           />
+          ${photoAiLabelHtml(viewPhoto)}
         </button>
         <div class="view-copy">
           <h2 class="section-heading">The view</h2>
@@ -833,8 +872,14 @@ function renderProperty(property) {
           <h2 class="section-heading">Map</h2>
           ${property.map.approximate ? `<p class="map-note">${escapeHtml(property.map.approxLabel)}</p>` : ""}
         </div>
-        <div id="map"></div>
-        <div class="map-wrap">${mapLegendHtml()}</div>
+        <div class="property-map-layout">
+          <div id="map"></div>
+          <aside class="coastal-route-panel ui-glass ui-overlay" id="property-map-route" hidden></aside>
+        </div>
+        <div class="map-wrap">
+          ${mapLegendHtml()}
+          <button class="map-places-retry ui-button ui-quiet" type="button" data-retry-nearby hidden>Retry places</button>
+        </div>
       </section>` : '<p class="map-note map-wrap">Map pin pending</p>'}
       <section class="photo-stream">${photos}</section>
       ${agentFooter(property, contact)}
@@ -1034,6 +1079,9 @@ document.addEventListener("click", (event) => {
   }
   navigate(url.pathname + url.search);
 });
+
+window.addEventListener("scroll", updateHeaderOnScroll, { passive: true });
+mobileHeader.addEventListener("change", resetHeaderScroll);
 
 window.addEventListener("popstate", () => {
   if (lightbox.isOpen()) lightbox.close();

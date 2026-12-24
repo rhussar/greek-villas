@@ -1,4 +1,4 @@
-import { photoCaptionHtml, photoCaptionText } from "./photo-captions.js";
+import { AI_PHOTO_LABEL, photoCaptionHtml, photoCaptionText } from "./photo-captions.js";
 
 const MAX_ZOOM = 4;
 const DOUBLE_TAP_ZOOM = 2;
@@ -16,6 +16,7 @@ export function createLightbox() {
   root.innerHTML = `
     <div class="lightbox-stage">
       <img class="lightbox-image" alt="" />
+      <span class="photo-ai-label" hidden>${AI_PHOTO_LABEL}</span>
     </div>
     <div class="lightbox-footer">
       <span class="lightbox-counter ui-glass ui-overlay" aria-live="polite"></span>
@@ -29,6 +30,7 @@ export function createLightbox() {
 
   const stage = root.querySelector(".lightbox-stage");
   const image = root.querySelector(".lightbox-image");
+  const aiLabel = stage.querySelector(".photo-ai-label");
   const counter = root.querySelector(".lightbox-counter");
   const footer = root.querySelector(".lightbox-footer");
   const caption = root.querySelector(".lightbox-caption");
@@ -63,10 +65,20 @@ export function createLightbox() {
 
   function applyTransform() {
     image.style.transform = `translate(-50%, -50%) translate(${tx}px, ${ty}px) scale(${scale})`;
+    if (footer.hidden && aiLabel.hidden) return;
+    const photo = currentPhoto();
+    const photoBottom = photoCenterY + ty + photo.height * scale / 2;
+    let bottomOffset = Math.max(0, stage.clientHeight - photoBottom);
     if (!footer.hidden) {
-      const photoBottom = photoCenterY + ty + currentPhoto().height * scale / 2;
-      const bottom = stage.clientHeight - photoBottom - FOOTER_GAP - footer.offsetHeight;
-      footer.style.bottom = `${Math.max(footerBottomInset, bottom)}px`;
+      const height = footer.offsetHeight;
+      const bottom = Math.max(footerBottomInset, stage.clientHeight - photoBottom - FOOTER_GAP - height);
+      footer.style.bottom = `${bottom}px`;
+      bottomOffset = Math.max(bottomOffset, bottom + height);
+    }
+    if (!aiLabel.hidden) {
+      const photoRight = stage.clientWidth / 2 + tx + photo.width * scale / 2;
+      aiLabel.style.setProperty("--photo-right-offset", `${Math.max(0, stage.clientWidth - photoRight)}px`);
+      aiLabel.style.setProperty("--photo-bottom-offset", `${bottomOffset}px`);
     }
   }
 
@@ -129,12 +141,14 @@ export function createLightbox() {
     scale = fitScale;
     tx = 0;
     ty = 0;
+    aiLabel.hidden = currentPhoto().aiGenerated !== true || !image.naturalWidth;
     applyTransform();
   }
 
   function show(i) {
     index = (i + photos.length) % photos.length;
     const photo = currentPhoto();
+    aiLabel.hidden = true;
     image.src = photo.src;
     image.alt = photoCaptionText(photo);
     counter.textContent = `${index + 1} / ${photos.length}`;
@@ -161,6 +175,7 @@ export function createLightbox() {
     root.classList.remove("is-open");
     document.body.style.overflow = "";
     image.removeAttribute("src");
+    aiLabel.hidden = true;
     document.getElementById("app").inert = false;
     opener?.focus({ preventScroll: true });
   }

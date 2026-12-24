@@ -92,7 +92,7 @@ test("signed scouts can safely ingest concurrently, retry, and fulfill only the 
     priceEur: 800000, bedrooms: 3, bathrooms: 2, interiorSqm: 135, plotSqm: 850,
     agency: "Test agency", listingUrl: "https://example.test/villa/42/",
     overview: "Verified test fixture", map: { island: "paros", lat: 37.01, lng: 25.23, approximate: true },
-    photos: [{ data: red, caption: "Terrace" }],
+    photos: [{ data: red, caption: "Terrace", aiGenerated: true }],
     researchedBy: { name: "Untrusted display name" },
   };
   const integration = expect(await api("integration"), 200);
@@ -141,6 +141,7 @@ test("signed scouts can safely ingest concurrently, retry, and fulfill only the 
   const saved = expect(await api("properties?slug=" + slug), 200).property;
   assert.match(saved.researchedBy.name, /^Scout [AB]$/);
   assert.equal(saved.photos[0].caption, "Terrace");
+  assert.equal(saved.photos[0].aiGenerated, true);
   assert.match(saved.photos[0].src, /^\/api\/media\?id=[a-f0-9]{64}$/);
   assert.equal(saved.photos[0].width, 48);
   assert.equal(await mediaCount(), initialMedia + 1);
@@ -164,10 +165,17 @@ test("signed scouts can safely ingest concurrently, retry, and fulfill only the 
 
   expect(await api("properties/" + slug + "/reaction", { reaction: "like" }, family), 200);
   expect(await api("properties/" + slug + "/reaction", { reaction: "dislike" }, botA), 403);
-  const updated = expect(await api("properties", { ...saved, title: "Refreshed test villa" }, botB), 200);
+  const updated = expect(await api("properties", {
+    ...saved, title: "Refreshed test villa", photos: [{ src: previousMediaPath, caption: "Terrace" }],
+  }, botB), 200);
   assert.equal(updated.status, "updated");
   assert.equal(updated.property.likes, 1);
   assert.equal(updated.property.researchedBy.name, saved.researchedBy.name);
+  assert.equal(updated.property.photos[0].aiGenerated, true);
+  const corrected = expect(await api("properties", {
+    ...saved, photos: [{ ...saved.photos[0], aiGenerated: false }],
+  }), 200);
+  assert.equal(corrected.property.photos[0].aiGenerated, false);
 
   // A profile explicitly assigned with an invitation retains its identity and votes.
   const shared = expect(await api("profiles", { name: "Shared Profile" }, family), 200).profile;
@@ -205,8 +213,19 @@ test("signed scouts can safely ingest concurrently, retry, and fulfill only the 
   const upload = expect(await api("media", { data: blue }, botA), 200);
   const repeatUpload = expect(await api("media", { data: blue }, botB), 200);
   assert.equal(upload.photo.src, repeatUpload.photo.src);
-  const largePhoto = await sharp({ create: { width: 1280, height: 800, channels: 3, background: "#e6d8b1" } }).png().toBuffer();
+  const uploadPixels = { create: { width: 1280, height: 800, channels: 3, background: "#e6d8b1" } };
+  const untaggedPhoto = await sharp(uploadPixels).png().toBuffer();
+  const normalUpload = expect(await api("media", { data: untaggedPhoto.toString("base64") }, botA), 200);
+  assert.equal(normalUpload.photo.aiGenerated, undefined);
+  const largePhoto = await sharp(uploadPixels).withXmp(`<x:xmpmeta xmlns:x="adobe:ns:meta/">
+    <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+      <rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"
+        Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"/>
+    </rdf:RDF>
+  </x:xmpmeta>`).png().toBuffer();
   const largeUpload = expect(await api("media", { data: largePhoto.toString("base64") }, botA), 200);
+  assert.equal(largeUpload.photo.src, normalUpload.photo.src);
+  assert.equal(largeUpload.photo.aiGenerated, true);
   const thumbnailUrl = `https://lookbook.test${largeUpload.photo.src}&w=160`;
   assert.equal((await handleApi(new Request(thumbnailUrl))).status, 404);
   const others = await Promise.all([
@@ -216,6 +235,16 @@ test("signed scouts can safely ingest concurrently, retry, and fulfill only the 
       photos: [green], landmarks: [{ name: "Test village", lat: 37.02, lng: 25.21 }] }, botB),
   ]);
   for (const response of others) assert.equal(expect(response, 200).status, "created");
+  const detected = expect(await api("properties?slug=test-second"), 200).property;
+  assert.equal(detected.photos[1].aiGenerated, true);
+  const correction = expect(await api("properties", {
+    ...detected, photos: [detected.photos[0], { ...detected.photos[1], aiGenerated: false }],
+  }), 200);
+  assert.equal(correction.property.photos[1].aiGenerated, false);
+  const photoRefresh = expect(await api("properties", {
+    ...detected, photos: detected.photos.map(photo => photo.src),
+  }), 200);
+  assert.equal(photoRefresh.property.photos[1].aiGenerated, false);
   const thumbnail = await handleApi(new Request(thumbnailUrl));
   assert.equal(thumbnail.status, 200);
   assert.equal(thumbnail.headers.get("content-type"), "image/webp");

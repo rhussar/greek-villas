@@ -14,10 +14,13 @@ export function landmarkIcon(kind) {
 
 export function mapLegendHtml() {
   return `
-    <ul class="map-legend" aria-label="Map legend">
-      <li data-wind-legend>${landmarkIcon("wind")}Wind spot</li>
+    <ul class="map-legend" aria-label="Map key">
+      <li>${landmarkIcon("wind")}Kite &amp; surf</li>
       <li>${landmarkIcon("village")}Village</li>
       <li>${landmarkIcon("airport")}Airport</li>
+      <li>${landmarkIcon("taverna")}Taverna</li>
+      <li>${landmarkIcon("bakery")}Bakery</li>
+      <li>${landmarkIcon("beach")}Beach</li>
     </ul>
   `;
 }

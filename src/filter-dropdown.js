@@ -3,6 +3,7 @@ import "./filter-dropdown.css";
 const icon = (path, className = "") => `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 const icons = {
   all: icon("m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"),
+  new: icon("M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"),
   saved: icon("M7 10v11H3V10h4Zm0 0 5-7c2.2 0 3.5 2 2.5 5l-.6 2H19a2 2 0 0 1 2 2.5l-1.5 6.1A3 3 0 0 1 16.6 21H7"),
   passed: icon("M7 10v11H3V10h4Zm0 0 5-7c2.2 0 3.5 2 2.5 5l-.6 2H19a2 2 0 0 1 2 2.5l-1.5 6.1A3 3 0 0 1 16.6 21H7", "filter-dislike"),
 };
