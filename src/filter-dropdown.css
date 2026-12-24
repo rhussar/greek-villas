@@ -26,9 +26,19 @@
   stroke-linejoin: round;
 }
 
-.filter-trigger svg { width: 22px; height: 22px; }
-.filter-trigger:not([data-filter="all"]),
-.filter-trigger[aria-expanded="true"] { color: var(--blue); --glass-rgb: 224 238 248; }
+.filter-trigger {
+  gap: 8px;
+  min-width: 132px;
+  padding-inline: 14px;
+}
+
+.filter-control .filter-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.filter-trigger[aria-expanded="true"] .filter-chevron { transform: rotate(180deg); }
 
 .filter-menu {
   --tint: #eff2f4;
@@ -70,5 +80,12 @@
 .filter-option:focus-visible { outline-offset: -2px; }
 
 @media (max-width: 560px) {
-  .filter-menu { right: auto; left: -74px; }
+  .filter-trigger { min-width: 0; gap: 5px; padding-inline: 9px; }
+  .filter-trigger .filter-count { display: none; }
+  .filter-menu { right: -12px; }
+}
+
+@media (max-width: 370px) {
+  .filter-trigger { gap: 4px; padding-inline: 6px; font-size: 13px; }
+  .filter-control .filter-chevron { width: 14px; height: 14px; }
 }

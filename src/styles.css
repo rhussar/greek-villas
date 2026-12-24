@@ -1626,6 +1626,10 @@ button {
   body.is-map .header-controls { margin-inline: 0; width: 100%; }
 }
 
+@media (max-width: 370px) {
+  .header-controls:has(nav) { gap: 4px; margin-inline: var(--pad); }
+}
+
 body.is-map {
   overflow: hidden;
   height: 100dvh;

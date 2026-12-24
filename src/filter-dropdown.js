@@ -11,8 +11,9 @@ const check = icon("m5 12 4 4L19 6", "filter-check");
 export function filterMenuHtml(options, activeId) {
   const active = options.find(option => option.id === activeId);
   return `<div class="filter-control">
-    <button type="button" class="filter-trigger ui-button ui-icon ui-glass ui-overlay" title="Filter homes" data-filter-homes data-filter="${activeId}" aria-haspopup="menu" aria-expanded="false" aria-controls="home-filter-menu" aria-label="Filter homes, ${active.label} (${active.count})">
-      ${icon("M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z")}
+    <button type="button" class="filter-trigger ui-button ui-glass ui-overlay" data-filter-homes aria-haspopup="menu" aria-expanded="false" aria-controls="home-filter-menu" aria-label="Filter homes, ${active.label} (${active.count})">
+      <span>${active.label}</span><span class="filter-count">${active.count}</span>
+      ${icon("m6 9 6 6 6-6", "filter-chevron")}
     </button>
     <div id="home-filter-menu" class="filter-menu" role="menu" aria-label="Filter homes" hidden>
       ${options.map(({ id, label, count }) => `<button type="button" class="filter-option ui-button ui-quiet" data-filter-option="${id}" role="menuitemradio" aria-checked="${id === activeId}" tabindex="-1">
