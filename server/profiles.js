@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql, transaction } from "./db.js";
+import { sql, transaction } from "#lookbook-db";
 
 const MAX_PROFILES = 24;
 const MAX_PROFILES_PER_ACCOUNT = 6;

@@ -1,4 +1,4 @@
-import { sql } from "./db.js";
+import { sql } from "#lookbook-db";
 
 export const BOT_SETTINGS_INSTRUCTIONS = "Before every search, read the latest botSettings.requirements from GET /api/bot-settings, GET /api/feedback, or GET /api/properties. Treat required criteria as thresholds and preferred criteria as ranking guidance. Research explicitly queued listing URLs even when they fall outside the brief, and clearly explain deviations. Use the saved brief together with family feedback, and never guess missing property facts.";
 

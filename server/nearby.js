@@ -1,4 +1,4 @@
-import { sql } from "./db.js";
+import { sql } from "#lookbook-db";
 import { KITE_SPOTS } from "./kite-spots.js";
 import { readCoordinates } from "../src/geo.js";
 

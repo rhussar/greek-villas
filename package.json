@@ -7,7 +7,9 @@
     "dev": "vite --host 127.0.0.1 --port 4173",
     "test": "node --test test/*.test.js",
     "build": "vite build && node scripts/migrate.mjs",
-    "preview": "vite preview --host 127.0.0.1 --port 4173"
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "deploy:cloudflare": "GREEK_VILLAS_CLOUDFLARE=1 cf deploy",
+    "dev:cloudflare": "GREEK_VILLAS_CLOUDFLARE=1 cf dev"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -20,6 +22,26 @@
     "sharp": "^0.35.6"
   },
   "devDependencies": {
-    "vite": "^6.3.5"
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "cf": "^1.4.0",
+    "vite": "^8.4.6"
+  },
+  "imports": {
+    "#lookbook-db": {
+      "workerd": "./cloudflare/database.js",
+      "default": "./server/db.js"
+    },
+    "#lookbook-platform": {
+      "workerd": "./cloudflare/platform.js",
+      "default": "./server/platform.js"
+    },
+    "#lookbook-image-codec": {
+      "workerd": "./cloudflare/image-codec.js",
+      "default": "./server/image-codec.js"
+    },
+    "#lookbook-download": {
+      "workerd": "./cloudflare/download.js",
+      "default": "./server/download.js"
+    }
   }
 }

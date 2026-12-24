@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { getIdentity } from "../cursor/identity.js";
-import { sql, transaction } from "./db.js";
+import { getIdentity, ingestTokens } from "#lookbook-platform";
+import { sql, transaction } from "#lookbook-db";
 
 const MAX_FAMILY_MEMBERS = 20;
 const MAX_INVITES_PER_DAY = 10;
@@ -10,6 +10,7 @@ const SESSION_COOKIE = "__Host-greek-villas-family";
 
 function isAdmin(identity) {
   if (!identity.verified || identity.kind !== "person") return false;
+  if (identity.admin === true) return true;
   if (identity.simulated && !process.env.CURSOR_APP_ID && !process.env.VERCEL) return true;
   const admins = (process.env.GREEK_VILLAS_ADMIN_IDENTITIES || "")
     .split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
@@ -18,7 +19,7 @@ function isAdmin(identity) {
 }
 
 export function configuredIngestTokens() {
-  return [process.env.INGEST_API_TOKEN, process.env.GREEK_VILLAS_INGEST_TOKEN]
+  return ingestTokens()
     .map(value => value?.trim()).filter(Boolean);
 }
 
@@ -90,7 +91,7 @@ async function issueFamilySession(query, stage, sub) {
   await query(
     `delete from family_sessions where stage = $1 and account_sub = $2 and token_hash in (
        select token_hash from family_sessions where stage = $1 and account_sub = $2
-       order by created_at desc, token_hash offset 4
+       order by created_at desc, token_hash limit 2147483647 offset 4
      )`, [stage, sub],
   );
   const token = randomBytes(32).toString("base64url");

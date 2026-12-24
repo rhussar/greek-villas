@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { readCoordinates } from "../src/geo.js";
-import { sql } from "./db.js";
+import { sql } from "#lookbook-db";
 import { getNearby } from "./nearby.js";
 
 const places = new Set(["kiteBeach", "taverna", "bakery", "beach"]);

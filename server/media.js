@@ -1,17 +1,14 @@
 import { createHash } from "node:crypto";
-import { lookup } from "node:dns";
-import { request as httpsRequest } from "node:https";
+import { downloadOnce } from "#lookbook-download";
 import { isIP } from "node:net";
 import ipaddr from "ipaddr.js";
-import sharp from "sharp";
+import { MAX_STORED_IMAGE_BYTES, imageInfo, webpImage } from "#lookbook-image-codec";
 import seed from "../src/data/properties.json" with { type: "json" };
 import { PHOTO_WIDTHS } from "../src/photo-sizes.js";
-import { sql } from "./db.js";
+import { sql } from "#lookbook-db";
 import { declaresAiGeneration } from "./photo-provenance.js";
 
 const MAX_DOWNLOAD_BYTES = 12_000_000;
-const MAX_IMAGE_BYTES = 2_500_000;
-const MAX_PIXELS = 40_000_000;
 const FULLSCREEN_EDGE = 3840;
 const COMPACT_EDGE = 2400;
 const FORMATS = new Set(["jpeg", "png", "webp"]);
@@ -36,12 +33,11 @@ export async function responsiveMedia(media, requestedWidth) {
   const width = Number(requestedWidth);
   if (!PHOTO_WIDTHS.includes(width)) return media;
   try {
-    const image = sharp(media.bytes, { limitInputPixels: MAX_PIXELS });
-    const metadata = await image.metadata();
+    const metadata = await imageInfo(media.bytes);
     if (metadata.width <= width) return media;
-    const bytes = await image.rotate().resize({ width, withoutEnlargement: true })
-      .webp({ quality: 80 }).toBuffer();
-    return { content_type: "image/webp", bytes };
+    const height = Math.ceil(metadata.height * width / metadata.width);
+    const { data } = await webpImage(media.bytes, width, height, 80);
+    return { content_type: "image/webp", bytes: data };
   } catch {
     // Legacy uploads may contain formats that cannot be resized.
     return media;
@@ -56,20 +52,6 @@ function publicAddress(address) {
   return ipaddr.process(address).range() === "unicast";
 }
 
-// Resolve and validate the addresses actually used by the connection. This
-// prevents supplied photo URLs or redirects from reaching internal services.
-function publicLookup(hostname, options, callback) {
-  lookup(hostname, { all: true, family: options.family || 0 }, (error, addresses) => {
-    if (error) return callback(error);
-    if (!addresses.length || addresses.some(({ address }) => !publicAddress(address))) {
-      return callback(mediaError("Photo URL must resolve to a public address."));
-    }
-    if (options.all) return callback(null, addresses);
-    const { address, family } = addresses[0];
-    callback(null, address, family);
-  });
-}
-
 function remoteUrl(value) {
   let url;
   try {
@@ -81,45 +63,9 @@ function remoteUrl(value) {
     throw mediaError("Photo URL must be public HTTPS without credentials or a custom port.");
   }
   const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (/^(?:localhost|localhost\.|.+\.local\.?)$/i.test(host)) throw mediaError("Photo URL must be public.");
   if (isIP(host) && !publicAddress(host)) throw mediaError("Photo URL must be public.");
   return url;
-}
-
-function downloadOnce(url, signal) {
-  return new Promise((resolve, reject) => {
-    const request = httpsRequest(url, {
-      lookup: publicLookup,
-      signal,
-      agent: false,
-      headers: { accept: "image/jpeg,image/png,image/webp", "user-agent": "GreeceHouseScout/1.0" },
-    }, response => {
-      if ([301, 302, 303, 307, 308].includes(response.statusCode) && response.headers.location) {
-        response.destroy();
-        resolve({ redirect: response.headers.location });
-        return;
-      }
-      if (response.statusCode !== 200 || Number(response.headers["content-length"]) > MAX_DOWNLOAD_BYTES) {
-        response.destroy();
-        reject(mediaError("Photo URL is unavailable or exceeds the download limit."));
-        return;
-      }
-      const chunks = [];
-      let size = 0;
-      response.on("data", chunk => {
-        size += chunk.length;
-        if (size > MAX_DOWNLOAD_BYTES) {
-          response.destroy(mediaError("Photo exceeds the download limit."));
-        } else {
-          chunks.push(chunk);
-        }
-      });
-      response.on("end", () => resolve({ bytes: Buffer.concat(chunks) }));
-      response.on("error", reject);
-      response.on("aborted", () => reject(mediaError("Photo download was interrupted.")));
-    });
-    request.on("error", reject);
-    request.end();
-  });
 }
 
 async function downloadImage(value, deadline) {
@@ -128,7 +74,7 @@ async function downloadImage(value, deadline) {
   const signal = deadline ? AbortSignal.any([timeout, deadline]) : timeout;
   try {
     for (let redirects = 0; redirects <= 4; redirects++) {
-      const result = await downloadOnce(url, signal);
+      const result = await downloadOnce(url, signal, MAX_DOWNLOAD_BYTES);
       if (result.bytes) return result.bytes;
       url = remoteUrl(new URL(result.redirect, url).href);
     }
@@ -151,21 +97,17 @@ function decodeBase64(value) {
 
 async function normalizeImage(bytes) {
   try {
-    const image = sharp(bytes, { limitInputPixels: MAX_PIXELS, failOn: "warning" });
-    const metadata = await image.metadata();
-    if (!FORMATS.has(metadata.format) || !metadata.width || !metadata.height) {
+    const metadata = await imageInfo(bytes);
+    if (!FORMATS.has(metadata.format) || !metadata.width || !metadata.height || metadata.width * metadata.height > 40_000_000) {
       throw mediaError("Photos must be JPEG, PNG or WebP images.");
     }
     const aiGenerated = declaresAiGeneration(metadata.xmp);
-    const encode = edge => image.clone().rotate()
-      .resize({ width: edge, height: edge, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 82 })
-      .toBuffer({ resolveWithObject: true });
+    const encode = edge => webpImage(bytes, edge);
     let { data, info } = await encode(FULLSCREEN_EDGE);
-    if (data.length > MAX_IMAGE_BYTES && Math.max(info.width, info.height) > COMPACT_EDGE) {
+    if (data.length > MAX_STORED_IMAGE_BYTES && Math.max(info.width, info.height) > COMPACT_EDGE) {
       ({ data, info } = await encode(COMPACT_EDGE));
     }
-    if (data.length > MAX_IMAGE_BYTES) throw mediaError("Photo is too large; upload a smaller image.");
+    if (data.length > MAX_STORED_IMAGE_BYTES) throw mediaError("Photo is too large; upload a smaller image.");
     const id = createHash("sha256").update(data).digest("hex");
     return {
       photo: { src: mediaPath(id), width: info.width, height: info.height, ...(aiGenerated && { aiGenerated }) },
@@ -191,7 +133,7 @@ async function prepareSource(value, deadline) {
     const [stored] = await sql("select bytes, ai_generated from media where id = $1", [id]);
     if (!stored) throw mediaError("Stored photo could not be found.");
     if (/^[a-f0-9]{64}$/.test(id)) {
-      const { width, height } = await sharp(stored.bytes).metadata();
+      const { width, height } = await imageInfo(stored.bytes);
       return { photo: { src: mediaPath(id), width, height, ...(stored.ai_generated && { aiGenerated: true }) } };
     }
     // Older stored media predates image decoding. Validate it on reuse.

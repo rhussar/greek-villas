@@ -1,9 +1,7 @@
 import { viewerAccess, configuredIngestTokens, createFamilyInvite, redeemFamilyInvite, signOutFamily, createOwnerSession } from "./access.js";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { integrationAuth, integrationNote, ownerSignIn, readBotAvatar } from "#lookbook-platform";
 import { profilesFor, publicProfile, saveProfile, profilePhoto } from "./profiles.js";
-import { sql, transaction } from "./db.js";
+import { sql, transaction } from "#lookbook-db";
 import { preparePhoto, preparePhotos, publicMediaSrc, responsiveMedia, saveMedia } from "./media.js";
 import { addListingRequest, fulfillListingRequest, listingKey, listingRequestForIngest, LISTING_REQUEST_INSTRUCTIONS, pendingListingRequests } from "./listing-requests.js";
 import { BOT_SETTINGS_INSTRUCTIONS, getBotSettings, saveBotSettings } from "./bot-settings.js";
@@ -497,12 +495,12 @@ function integrationPayload(request, botSettings) {
   return {
     name: "Greece House Scout",
     post: `${url.origin}/api/properties`,
-    auth: "x-cursor-app-token: <GREEK_VILLAS_APP_KEY> on every automated request; X-Ingest-Token: <GREEK_VILLAS_INGEST_TOKEN> on every private read and write (the original INGEST_API_TOKEN also works)",
+    auth: integrationAuth,
     ingestConfigured: configuredIngestTokens().length > 0,
     listingRequestInstructions: LISTING_REQUEST_INSTRUCTIONS,
     searchInstructions: SEARCH_INSTRUCTIONS,
     botSettings,
-    note: "Grok bots send the Vault secret GREEK_VILLAS_APP_KEY in x-cursor-app-token on every request. Send GREEK_VILLAS_INGEST_TOKEN in X-Ingest-Token for all private reads and writes. Store both securely.",
+    note: integrationNote,
     workflow: [
       "GET /api/integration once to learn the contract and check ingestConfigured.",
       "GET /api/bot-settings, GET /api/feedback and GET /api/properties before each search. Apply the current brief and searchInstructions, and prioritize pendingListings.",
@@ -555,24 +553,6 @@ function integrationPayload(request, botSettings) {
 
 function denied(access) {
   return json({ error: "Private family or authorized scout access required." }, access.identity.verified ? 403 : 401);
-}
-
-async function readBotAvatar(filename) {
-  // Prefer a cwd-relative path so the production function tracer includes the file.
-  const paths = [
-    join(process.cwd(), "server/assets", filename),
-    fileURLToPath(new URL(`./assets/${filename}`, import.meta.url)),
-  ];
-  let lastError;
-  for (const path of paths) {
-    try {
-      return await readFile(path);
-    } catch (error) {
-      lastError = error;
-      if (error.code !== "ENOENT") throw error;
-    }
-  }
-  throw lastError;
 }
 
 function requireIngest(access) {
@@ -693,7 +673,7 @@ export async function handleApi(request) {
       ]);
       const gallery = {
         title: "Greece House Scout",
-        access: { family, admin, signedIn: identity.verified && identity.kind === "person", familySession: Boolean(sessionToken) },
+        access: { family, admin, signedIn: identity.verified && identity.kind === "person", familySession: Boolean(sessionToken), ownerSignIn },
         properties,
         landmarks,
       };

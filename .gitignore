@@ -4,3 +4,6 @@ dist
 .pglite
 .pglite-*
 public/photo-variants/
+
+.cloudflare/
+.dev.vars*

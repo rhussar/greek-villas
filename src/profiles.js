@@ -283,7 +283,7 @@ export function openFamilyAccess(access, code = "") {
     <p role="alert"></p>
     <button type="submit" class="ui-button ui-primary">Join family</button>
     <button type="submit" class="ui-button ui-quiet" data-guest>Continue as guest</button>
-    ${code || access.signedIn ? "" : `<a class="family-owner-signin" href="/__cursor/sign-in?return_to=${encodeURIComponent(location.pathname)}">App owner? Sign in with Grok</a>`}
+    ${code || access.signedIn ? "" : `<a class="family-owner-signin" href="${escapeHtml(access.ownerSignIn || "/__cursor/sign-in")}?return_to=${encodeURIComponent(location.pathname)}">App owner? Sign in</a>`}
   </form>`;
   const form = dialog.querySelector("form");
   const actions = [...form.querySelectorAll('[type="submit"]')];
