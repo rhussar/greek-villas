@@ -700,39 +700,12 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
   pointer-events: none;
 }
 
-.share-home {
-  position: relative;
-  display: flex;
-}
-.lightbox > .share-home { position: absolute; }
+.share-home { display: none; }
 
-/* Keep the preview in the top layer above the map and fullscreen photos. */
-.share-panel {
-  display: none;
-  pointer-events: auto;
-  position: fixed;
-  inset: calc(70px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) auto auto;
-  width: min(328px, 100vw - 28px);
-  max-height: calc(100dvh - 90px);
-  margin: 0;
-  padding: 14px;
-  background: var(--bg);
-  color: var(--ink);
-  border: 1px solid #132c4014;
-  border-radius: 20px;
-  box-shadow: 0 12px 48px #112a4129, 0 2px 6px #112a4112;
-  font-size: 14px;
+@media (max-width: 710px) {
+  .share-home { position: relative; display: flex; }
+  .lightbox > .share-home { position: absolute; }
 }
-
-.share-panel:popover-open { display: block; }
-.share-preview, .share-actions { display: flex; align-items: center; gap: 12px; }
-.share-preview { overflow-wrap: anywhere; }
-.share-preview img { width: 64px; height: 64px; flex: none; border-radius: 12px; object-fit: cover; }
-.share-preview strong { display: block; font-size: 16px; line-height: 1.25; font-weight: 500; }
-.share-preview span { display: block; margin-top: 4px; color: var(--muted); }
-.share-actions { margin-top: 14px; gap: 6px; }
-.share-actions button { padding-inline: 18px; }
-.share-actions [data-copy-home] { flex: 1; }
 
 .share-status {
   position: absolute;
@@ -1138,6 +1111,8 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
 
 .coastal-place-link:is(:hover, :focus-visible) + .coastal-place-tooltip { display: block; }
 
+.map-route-hint { display: none; }
+
 .coastal-route-choices {
   display: grid;
   gap: 5px;
@@ -1414,9 +1389,9 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
 
 .lightbox-footer {
   position: absolute;
-  inset: auto max(18px, env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  inset: auto var(--viewer-right) calc(18px + env(safe-area-inset-bottom)) var(--viewer-left);
   display: grid;
-  grid-template-columns: minmax(82px, 1fr) auto minmax(0, 564px) auto minmax(82px, 1fr);
+  grid-template-columns: minmax(82px, 1fr) minmax(0, 564px) minmax(82px, 1fr);
   align-items: center;
   gap: 12px;
   pointer-events: none;
@@ -1424,17 +1399,20 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
 
 .lightbox-footer[hidden], .lightbox-footer [hidden] { display: none; }
 
-.lightbox-footer .gallery-arrow {
-  position: relative;
-  inset: auto;
-  pointer-events: auto;
+.lightbox-footer .gallery-arrow { pointer-events: auto; }
+
+@media (min-width: 711px) {
+  .lightbox-footer .gallery-arrow {
+    position: fixed;
+    top: 50%;
+    translate: 0 -50%;
+  }
+  .lightbox-footer .prev { left: var(--viewer-left); }
+  .lightbox-footer .next { right: var(--viewer-right); }
 }
 
-.lightbox-footer .prev { grid-column: 2; }
-.lightbox-footer .next { grid-column: 4; }
-
 .lightbox-caption {
-  grid-column: 3;
+  grid-column: 2;
   margin: 0;
   color: white;
   font-size: 15px;
@@ -1473,6 +1451,9 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
 }
 
 .lightbox {
+  --viewer-inset: 18px;
+  --viewer-left: max(var(--viewer-inset), env(safe-area-inset-left));
+  --viewer-right: max(var(--viewer-inset), env(safe-area-inset-right));
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -1538,8 +1519,8 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
 
 .lightbox-close {
   position: absolute;
-  top: calc(18px + env(safe-area-inset-top));
-  left: max(18px, env(safe-area-inset-left));
+  top: calc(var(--viewer-inset) + env(safe-area-inset-top));
+  left: var(--viewer-left);
   font-size: 22px;
   line-height: 1;
 }
@@ -1705,17 +1686,45 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
   outline-color: white;
 }
 
+@media (max-width: 860px) {
+  #scout-map .leaflet-control-zoom { display: none; }
+}
+
 @media (max-width: 640px) {
+  #map .leaflet-control-zoom { display: none; }
+
+  .property-map-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 144px auto;
+    gap: 12px;
+  }
+
+  .property-map-layout:has(.coastal-route-panel[hidden]) .map-route-hint {
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 16px;
+    color: var(--muted);
+    font-size: 14px;
+    text-align: center;
+    text-wrap: balance;
+  }
+
   #map {
     height: clamp(240px, 62svh, 540px);
     min-height: 240px;
   }
 
+  .coastal-route-panel, .map-route-hint {
+    grid-area: 1 / 1;
+  }
+
   .coastal-route-panel {
+    overflow-y: auto;
     position: relative;
     inset: auto;
     width: 100%;
-    margin-top: 12px;
   }
 
   .coastal-route-choices {
@@ -1736,9 +1745,9 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
 @media (max-width: 710px) {
   .detail-btn.detail-back { width: 44px; height: 44px; }
   .lightbox-btn { width: 44px; height: 44px; }
-  .lightbox-close { top: calc(10px + env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); }
+  .lightbox { --viewer-inset: 10px; }
+  .lightbox > .share-home { top: calc(var(--viewer-inset) + env(safe-area-inset-top)); right: var(--viewer-right); }
   .lightbox-footer {
-    inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
     grid-template-columns: 1fr auto 1fr;
     column-gap: 22px;
   }
@@ -1749,9 +1758,13 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
-  .lightbox-footer .prev { grid-column: 1; justify-self: end; }
+  .lightbox-footer .gallery-arrow {
+    position: relative;
+    inset: auto;
+  }
+  .lightbox-footer .prev { grid-column: 1; justify-self: start; }
   .lightbox-counter { grid-column: 2; }
-  .lightbox-footer .next { grid-column: 3; }
+  .lightbox-footer .next { grid-column: 3; justify-self: end; }
   .lightbox-footer .gallery-arrow,
   .lightbox-counter { grid-row: 1; }
 }

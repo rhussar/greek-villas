@@ -14,21 +14,22 @@ export async function profilesFor(identity, stage) {
   const args = [stage, identity.sub];
   const name = identity.name?.trim().slice(0, 50) || "Family member";
   const list = (query = sql) => query(
-    `select id, name, photo_id, color_index from profiles
-     where stage = $1 and owner_sub = $2
-     order by is_primary desc, created_at, id`, args);
+    `select id, name, photo_id, color_index, owner_sub = $2 as managed from profiles
+     where stage = $1 and (owner_sub = $2 or owner_sub in
+       (select account_sub from family_members where stage = $1))
+     order by case when owner_sub = $2 then 0 else 1 end, is_primary desc, created_at, id`, args);
   let rows = await list();
-  if (!rows.length) {
+  if (!rows.some(row => row.managed)) {
     rows = await transaction(async query => {
       await query("lock table profiles in share row exclusive mode");
       const current = await list(query);
-      if (current.length) return current;
+      if (current.some(row => row.managed)) return current;
       await query(`insert into profiles (stage, owner_sub, id, name, is_primary)
                    values ($1, $2, $3, $4, true) on conflict do nothing`, [...args, randomUUID(), name]);
       return list(query);
     });
   }
-  return rows.map(ownedProfile);
+  return rows.map(row => row.managed ? ownedProfile(row) : publicProfile(row));
 }
 
 export async function ownsProfile(identity, stage, profileId) {
@@ -63,7 +64,8 @@ export async function saveProfile(identity, stage, body) {
 }
 
 export async function profilePhoto(identity, stage, photoId) {
-  const [row] = await sql("select photo from profiles where stage = $1 and photo_id = $2 and owner_sub = $3",
+  const [row] = await sql(`select photo from profiles where stage = $1 and photo_id = $2
+    and (owner_sub = $3 or owner_sub in (select account_sub from family_members where stage = $1))`,
     [stage, photoId, identity.sub]);
   if (!row) return new Response(null, { status: 404 });
   return new Response(row.photo, { headers: {

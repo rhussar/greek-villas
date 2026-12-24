@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { viewerAccess } from "../server/access.js";
 import { handleApi } from "../server/router.js";
 import { listingKey } from "../server/listing-requests.js";
-import { propertyPageSlug, renderPropertyPage } from "../server/property-page.js";
+import { coverSlug, propertyPageSlug, propertyPreview, renderCover, renderPropertyPage } from "../server/property-page.js";
 import { readLimitedText } from "../server/request-body.js";
 import { withDatabase } from "./database.js";
 import { ENTRY_ASSETS, familyEntry, isFamilyPage, ownerSignInUrl, signInDestination } from "./family-entry.js";
@@ -177,9 +177,11 @@ export class Lookbook extends DurableObject {
     }
     return withDatabase(this.ctx.storage, async () => {
       if (url.pathname === "/owner") return ownerSession(request, url, this.env.GREEK_VILLAS_OWNER_TOKEN);
+      const cover = coverSlug(request, url.pathname);
+      if (cover) return renderCover(request, cover, path => this.env.ASSETS.fetch(new Request(new URL(path, url))));
       const slug = propertyPageSlug(request, url.pathname);
       if (slug) {
-        if (!await canBrowse(request)) return familyEntry(request);
+        if (!await canBrowse(request)) return familyEntry(request, { preview: await propertyPreview(slug) });
         return renderPropertyPage(request, slug, this.env.ASSETS.fetch(new Request(new URL("/", url))));
       }
       const response = await handleApi(request, {
@@ -199,7 +201,7 @@ export default {
     const { pathname } = new URL(request.url);
     const lookbook = env.LOOKBOOK.getByName("primary");
     if (pathname.startsWith("/api/") || pathname.startsWith("/_migration/") || pathname === "/owner" ||
-        propertyPageSlug(request, pathname)) {
+        propertyPageSlug(request, pathname) || coverSlug(request, pathname)) {
       return secured(await lookbook.fetch(request));
     }
     if (request.method !== "GET" && request.method !== "HEAD") {

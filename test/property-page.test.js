@@ -6,7 +6,7 @@ process.env.NODE_ENV = "production";
 delete process.env.DATABASE_URL;
 delete process.env.CURSOR_APP_ID;
 const { sql } = await import("../server/db.js");
-const { propertyPageSlug, renderPropertyPage } = await import("../server/property-page.js");
+const { propertyPageSlug, renderPropertyPage, propertyPreview, renderCover } = await import("../server/property-page.js");
 const { familyEntry, ownerSignInUrl, signInDestination } = await import("../cloudflare/family-entry.js");
 
 const origin = "https://lookbook.test";
@@ -28,6 +28,18 @@ test("direct house links serve the selected cover and public details in the init
     facts: { caveats: "Private family research" },
   };
   await sql("insert into properties (slug, payload) values ($1, $2)", [property.slug, JSON.stringify(property)]);
+
+  const preview = await propertyPreview(property.slug);
+  const gate = familyEntry(new Request(origin + "/property/share-test"), { preview });
+  const card = await gate.text();
+  assert.ok(card.includes('property="og:title" content="House &quot;A&quot; &amp; &lt;Pool&gt;"'));
+  assert.ok(card.includes(`property="og:image" content="${origin}/share/share-test/cover"`));
+  assert.doesNotMatch(card, /Private family research|1,250,000|share-test-cover|Paros/);
+  const bytes = Buffer.from("cover");
+  await sql("insert into media (id, content_type, bytes) values ($1,$2,$3)", ["share-test-cover", "image/jpeg", bytes]);
+  const image = await renderCover(new Request(origin + "/share/share-test/cover"), property.slug);
+  assert.equal(image.headers.get("content-type"), "image/jpeg");
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), bytes);
 
   const first = await render("/property/blue-wave");
   assert.equal(first.status, 200);
@@ -56,7 +68,7 @@ test("direct house links serve the selected cover and public details in the init
 
 test("signed-out house links carry a local sign-in destination without exposing the listing", async () => {
   const gate = familyEntry(new Request(origin + "/property/share-test/?ref=message"));
-  assert.equal(gate.status, 401);
+  assert.equal(gate.status, 200);
   const entry = await gate.text();
   assert.match(entry, /href="\/owner\?return_to=%2Fproperty%2Fshare-test"/);
   assert.match(entry, /Phone number/);
@@ -64,7 +76,8 @@ test("signed-out house links carry a local sign-in destination without exposing 
   assert.match(entry, /<form data-family-join hidden>/);
   assert.match(entry, /<label data-invitation-field hidden>/);
   assert.match(entry, /data-join-guest formnovalidate hidden>Continue as guest/);
-  assert.doesNotMatch(entry, /og:|photo-variants|\/api\/media|House "A"|Invite code|data-family-home/);
+  assert.ok(entry.includes(`property="og:image" content="${origin}/og.jpg"`));
+  assert.doesNotMatch(entry, /photo-variants|\/api\/media|House "A"|Invite code|data-family-home/);
   assert.doesNotMatch(gate.headers.get("content-security-policy"), /img-src/);
 
   assert.equal(signInDestination("/property/blue-wave"), "/property/blue-wave");

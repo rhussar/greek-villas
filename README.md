@@ -27,7 +27,7 @@ House pages show straight-line distances from the map pin to a kite beach, taver
 
 Open your invitation and enter your name or continue as a guest. The site remembers your access in that browser.
 
-Only the owner can open **Family profiles → Invite family**. Choose a new member or an existing profile, then copy the link. Start from a house to include it in the invitation. Each link admits one person, expires after 72 hours and can be revoked separately. Revoking a link leaves current sessions signed in.
+Only the owner can open **Family profiles → Invite family**. Copy one link into your family chat. Anyone with the link can join the shortlist for 72 hours, up to the family limit of 20 accounts.
 
 After signing out, reopen your unexpired invite in the same browser. For a different device or an expired link, ask the owner for an invite to your existing profile to keep your votes.
 

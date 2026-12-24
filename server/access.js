@@ -155,8 +155,11 @@ export async function familyInviteRecipients(access) {
 export async function activeFamilyInvites(access) {
   if (!access.admin) throw accessError("Only the family administrator can manage invitations.");
   return sql(
-    `select i.token_hash as id, i.created_at, i.expires_at, i.redeemed_at, coalesce(p.name, m.display_name) as name
-     from family_invites i left join family_members m on m.stage = i.stage and m.account_sub = i.redeemed_by
+    `select i.token_hash as id, i.created_at, i.expires_at, i.redeemed_at, case when g.token_hash is not null then
+       (select count(*) from family_group_joins j where j.stage = i.stage and j.token_hash = i.token_hash)
+       end as joined_count, coalesce(p.name, m.display_name) as name
+     from family_invites i left join family_group_invites g on g.stage = i.stage and g.token_hash = i.token_hash
+     left join family_members m on m.stage = i.stage and m.account_sub = i.redeemed_by
      left join profiles p on p.stage = i.stage and p.id = i.profile_id
      where i.stage = $1 and i.expires_at > now() order by i.created_at desc`, [access.stage]);
 }
@@ -168,7 +171,8 @@ export async function revokeFamilyInvite(access, id) {
     [access.stage, id]);
 }
 
-export async function createFamilyInvite(access, profileId) {
+export async function createFamilyInvite(access, profileId, group = false) {
+  if (group && profileId != null) throw accessError("Group links can only invite new members.", 400);
   if (!access.admin) throw accessError("Only the family administrator can invite members.");
   return transaction(async query => {
     await query("lock table family_invites in share row exclusive mode");
@@ -200,6 +204,9 @@ export async function createFamilyInvite(access, profileId) {
       "insert into family_invites (stage, token_hash, created_by, profile_id, target_account, expires_at) values ($1,$2,$3,$4,$5,$6)",
       [access.stage, tokenHash(code), access.identity.sub, profileId ?? null, targetAccount, expiresAt],
     );
+    if (group) {
+      await query("insert into family_group_invites (stage, token_hash) values ($1,$2)", [access.stage, tokenHash(code)]);
+    }
     return { code, expiresAt, id: tokenHash(code) };
   });
 }
@@ -222,15 +229,15 @@ export async function redeemFamilyInvite(access, code, name, { guest = false } =
     // Legacy unlimited links are deliberately no longer redeemable.
     const invalid = () => accessError("This invite was used, expired or revoked. Ask Ronan for a new link to your profile.");
     if (!invite) throw invalid();
-    if (invite.redeemed_at) {
-      if (!access.returnToken) throw invalid();
+    const [group] = await query("select 1 from family_group_invites where stage = $1 and token_hash = $2", [access.stage, hash]);
+    if (access.returnToken) {
       const [proof] = await query(
-        `delete from family_sessions where stage = $1 and token_hash = $2 and account_sub = $3
-         and expires_at > now() returning account_sub`,
-        [access.stage, "return:" + tokenHash(access.returnToken), invite.redeemed_by]);
-      if (!proof) throw invalid();
-      return { joined: true, session: await issueFamilySession(query, access.stage, proof.account_sub) };
+        `delete from family_sessions where stage = $1 and token_hash = $2 and expires_at > now()
+         and (account_sub = $3 or account_sub in (select account_sub from family_group_joins where stage = $1 and token_hash = $4)) returning account_sub`,
+        [access.stage, "return:" + tokenHash(access.returnToken), invite.redeemed_by, hash]);
+      if (proof) return { joined: true, session: await issueFamilySession(query, access.stage, proof.account_sub) };
     }
+    if (invite.redeemed_at) throw invalid();
     const { target_account: targetAccount, profile_id: profileId, created_by: createdBy } = invite;
     const signedPerson = access.identity.verified && access.identity.kind === "person";
     const sub = targetAccount || (signedPerson ? access.identity.sub : `family:${randomUUID()}`);
@@ -272,7 +279,9 @@ export async function redeemFamilyInvite(access, code, name, { guest = false } =
       );
     }
     await query(
-      "update family_invites set redeemed_by = $3, redeemed_at = now() where stage = $1 and token_hash = $2",
+      group
+        ? "insert into family_group_joins (stage, token_hash, account_sub) values ($1,$2,$3)"
+        : "update family_invites set redeemed_by = $3, redeemed_at = now() where stage = $1 and token_hash = $2",
       [access.stage, hash, sub],
     );
     const session = await issueFamilySession(query, access.stage, sub);

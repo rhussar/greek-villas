@@ -158,7 +158,8 @@ test("public gallery, one-time family invites, private sessions, profile ownersh
   assert.equal(motherList.access.familySession, true);
   const motherProfile = motherList.profiles.find(profile => profile.canManage);
   assert.equal(motherProfile.name, "Mother");
-  assert.deepEqual(motherList.profiles.map(profile => profile.id), [motherProfile.id]);
+  assert.ok(motherList.profiles.some(p => p.id === adminProfile.id && !p.canManage));
+  assert.deepEqual(motherList.profiles.filter(p => p.canManage).map(p => p.id), [motherProfile.id]);
   assert.deepEqual(motherList.properties.find(property => property.slug === slug).votes, []);
   await expect("profiles", { name: "Extra" }, mother, 403);
   await expect("family-invites", undefined, mother, 403);
@@ -174,14 +175,15 @@ test("public gallery, one-time family invites, private sessions, profile ownersh
   const photoUrl = "https://lookbook.test" + edited.profile.photo;
   assert.equal((await handleApi(new Request(photoUrl))).status, 401);
   assert.equal((await handleApi(new Request(photoUrl, { headers: visitor }))).status, 403);
-  assert.equal((await handleApi(new Request(photoUrl, { headers: admin }))).status, 404);
+  assert.equal((await handleApi(new Request(photoUrl, { headers: admin }))).status, 200);
   assert.equal((await handleApi(new Request(photoUrl, { headers: mother }))).status, 200);
   const photoId = new URL(photoUrl).searchParams.get("photo");
   const legacyPhotoUrl = "https://lookbook.test/api/profiles/photo/" + photoId;
-  assert.equal((await handleApi(new Request(legacyPhotoUrl, { headers: admin }))).status, 404);
+  assert.equal((await handleApi(new Request(legacyPhotoUrl, { headers: admin }))).status, 200);
   assert.equal((await handleApi(new Request(legacyPhotoUrl, { headers: mother }))).status, 200);
   const { data: familyFeedback } = await expect("feedback", undefined, admin, 200);
-  assert.deepEqual(familyFeedback.profiles.map(profile => profile.id), [adminProfile.id]);
+  assert.equal(familyFeedback.profiles.find(p => p.id === motherProfile.id).photo, edited.profile.photo);
+  assert.deepEqual(familyFeedback.profiles.filter(p => p.canManage).map(p => p.id), [adminProfile.id]);
   assert.deepEqual(familyFeedback.feedback.find(row => row.slug === slug).votes.map(vote => vote.profile.id), [adminProfile.id]);
   assert.doesNotMatch(JSON.stringify(familyFeedback), /Private comment/);
   const { data: motherFeedback } = await expect("feedback", undefined, mother, 200);
@@ -339,6 +341,19 @@ test("public gallery, one-time family invites, private sessions, profile ownersh
   const { data: signedBackIn } = await expect("properties?view=gallery", undefined, newOwnerCookie, 200);
   assert.equal(signedBackIn.access.admin, true);
   assert.equal(signedBackIn.profiles[0].id, adminProfile.id);
+
+  await expect("family-invites", { group: true, profileId: motherProfile.id }, newOwnerCookie, 400);
+  const { data: group } = await expect("family-invites", { group: true }, newOwnerCookie, 201);
+  const sessions = [];
+  for (const name of ["Aunt", "Uncle"]) {
+    const { response } = await expect("family-access", { code: group.code, name }, {}, 200);
+    sessions.push(response.headers.get("set-cookie").split(";")[0]);
+  }
+  assert.notEqual(sessions[0], sessions[1]);
+  const { data: groups } = await expect("family-invites", undefined, newOwnerCookie, 200);
+  assert.equal(Number(groups.invites.find(item => item.id === group.id).joined_count), 2);
+  await expect("family-invites/revoke", { id: group.id }, newOwnerCookie, 200);
+  await expect("family-access", { code: group.code, name: "Cousin" }, {}, 403);
 
   delete process.env.GREEK_VILLAS_INGEST_TOKEN;
   await expect("properties", {}, scout, 503);

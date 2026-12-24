@@ -8,7 +8,7 @@ function miles(meters) {
 
 export function distanceLabel(meters) {
   if (!Number.isFinite(meters) || meters < 0) return null;
-  return `${miles(meters)} mi`;
+  return `${(meters / METERS_PER_MILE).toFixed(1)} mi`;
 }
 
 // Convert listing copy at display time. Leave areas, speeds and the source data intact.

@@ -189,13 +189,13 @@ test("signed scouts can safely ingest concurrently, retry, and fulfill only the 
   const avatarData = "data:image/jpeg;base64," + avatarBytes.toString("base64");
   const edited = expect(await api("profiles", { id: shared.id, name: "Shared Profile Updated", photo: avatarData }, secondFamily), 200).profile;
   const firstProfiles = expect(await api("feedback", undefined, family), 200).profiles;
-  assert.ok(firstProfiles.every(profile => profile.id !== shared.id));
+  assert.ok(firstProfiles.some(profile => profile.id === shared.id && !profile.canManage));
   expect(await api("profiles", { id: shared.id, name: "Other account" }, family), 403);
   assert.match(edited.photo, /^\/api\/profiles\?photo=/);
   const otherAvatar = await handleApi(new Request("https://lookbook.test" + edited.photo, {
     headers: { "x-cursor-identity-v2": family },
   }));
-  assert.equal(otherAvatar.status, 404);
+  assert.equal(otherAvatar.status, 200);
   const avatar = await handleApi(new Request("https://lookbook.test" + edited.photo, {
     headers: { "x-cursor-identity-v2": secondFamily },
   }));

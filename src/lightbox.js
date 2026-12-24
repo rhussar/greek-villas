@@ -319,7 +319,7 @@ export function createLightbox() {
   });
 
   window.addEventListener("keydown", (event) => {
-    if (!isOpen() || (shareControl && event.target.closest(".share-panel"))) return;
+    if (!isOpen()) return;
     if (event.key === "Escape") close();
     if (event.key === "ArrowRight") show(index + 1);
     if (event.key === "ArrowLeft") show(index - 1);

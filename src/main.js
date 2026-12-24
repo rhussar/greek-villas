@@ -789,12 +789,16 @@ function bindPropertyMap(mapEl, property) {
 
 function bindShare(control, property) {
   const url = new URL(`/property/${property.slug}`, location.origin).href;
-  const trigger = control.querySelector("[data-share-home]");
   const status = control.querySelector("[data-share-status]");
-  const panel = control.querySelector("[popover]");
-
-  async function copyLink() {
-    panel.hidePopover?.();
+  control.querySelector("[data-share-home]").onclick = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: property.title, url });
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+      }
+    }
     try {
       await navigator.clipboard.writeText(url);
       status.textContent = "Link copied";
@@ -803,28 +807,7 @@ function bindShare(control, property) {
     } catch {
       window.prompt("Copy this home’s link", url);
     }
-  }
-
-  async function systemShare() {
-    panel.hidePopover?.();
-    try {
-      await navigator.share({ title: property.title, url });
-    } catch (error) {
-      if (error.name !== "AbortError") await copyLink();
-    }
-  }
-
-  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
-    trigger.addEventListener("click", systemShare);
-  } else if (panel.showPopover) {
-    trigger.popoverTargetElement = panel;
-    panel.querySelector("[data-copy-home]").addEventListener("click", copyLink);
-    const more = panel.querySelector("[data-system-share]");
-    if (navigator.share) more.addEventListener("click", systemShare);
-    else more.remove();
-  } else {
-    trigger.addEventListener("click", copyLink);
-  }
+  };
 }
 
 function renderProperty(property) {
@@ -858,20 +841,9 @@ function renderProperty(property) {
               <path d="M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/>
             </svg>
           </button>
-          <div class="share-panel" popover role="group" aria-label="Share this home">
-            <div class="share-preview">
-              <img ${responsivePhotoAttrs(hero, "64px")} alt="" loading="lazy">
-              <div><strong>${escapeHtml(property.title)}</strong>
-                <span>${escapeHtml(property.locationLine)}</span></div>
-            </div>
-            <div class="share-actions">
-              <button type="button" class="ui-button ui-primary" data-copy-home autofocus>Copy link</button>
-              <button type="button" class="ui-button ui-quiet" data-system-share>More…</button>
-            </div>
-          </div>
           <output class="share-status ui-glass ui-overlay" data-share-status></output>
         </div>
-        ${data.access.admin ? profileButton(currentProfile) : ""}
+        ${data.access.family ? profileButton(currentProfile) : ""}
       </div>
     </div>
     <article>
@@ -936,6 +908,7 @@ function renderProperty(property) {
           ${property.map.approximate ? `<p class="map-note">${escapeHtml(property.map.approxLabel)}</p>` : ""}
         </div>
         <div class="property-map-layout">
+          <p class="map-route-hint">Select a place on the map to see walking and driving distances.</p>
           <div id="map"></div>
           <aside class="coastal-route-panel ui-glass ui-overlay" id="property-map-route" hidden></aside>
         </div>
@@ -950,9 +923,9 @@ function renderProperty(property) {
   `;
 
   bindPropertyMap(document.getElementById("map"), property);
-
   const shareControl = app.querySelector(".share-home");
   bindShare(shareControl, property);
+
   app.querySelectorAll("[data-photo]").forEach((button) => {
     button.addEventListener("click", () => {
       lightbox.open(property.photos, Number(button.dataset.photo), shareControl);
@@ -1071,7 +1044,7 @@ document.addEventListener("click", (event) => {
       profileControl.disabled = false;
       const opener = app.querySelector(".profile-button");
       if (opener && !app.querySelector("dialog.profiles")) {
-        openProfiles(data.profiles, currentProfile, switchProfile, data.access, opener, data.properties);
+        openProfiles(data.profiles, currentProfile, switchProfile, data.access, opener);
       }
     });
     return;

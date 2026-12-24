@@ -11,7 +11,6 @@ const modes = {
     icon: '<path d="m5 10 2-5h10l2 5m-14 0h14a2 2 0 0 1 2 2v4H3v-4a2 2 0 0 1 2-2Zm1 6v3m12-3v3M7 13h1m8 0h1"/>',
   },
 };
-const routeAttribution = 'Routes: <a href="https://routing.openstreetmap.de/about.html">OSRM / FOSSGIS</a> · <a href="https://www.openstreetmap.org/fixthemap">Fix the map</a>';
 
 function routeDistance(route, checking) {
   if (route?.status === "ok") return distanceLabel(route.distanceMeters);
@@ -33,7 +32,6 @@ export function createRoutePanel(map, panel, { slug, onChange }) {
   const overlaysMap = () => getComputedStyle(panel).position === "absolute";
   let active;
   let layer;
-  let attributed = false;
   let routePoints = [];
   let positionFrame = 0;
 
@@ -41,13 +39,6 @@ export function createRoutePanel(map, panel, { slug, onChange }) {
   closeButton.type = "button";
   closeButton.setAttribute("aria-label", "Close route");
   closeButton.textContent = "×";
-
-  function showAttribution(visible) {
-    if (visible === attributed) return;
-    attributed = visible;
-    if (visible) map.attributionControl.addAttribution(routeAttribution);
-    else map.attributionControl.removeAttribution(routeAttribution);
-  }
 
   function positionCard() {
     positionFrame = 0;
@@ -96,7 +87,6 @@ export function createRoutePanel(map, panel, { slug, onChange }) {
     routePoints = [];
     cancelAnimationFrame(positionFrame);
     positionFrame = 0;
-    showAttribution(false);
     panel.hidden = true;
     panel.replaceChildren();
     if (updateMarkers) onChange();
@@ -147,7 +137,6 @@ export function createRoutePanel(map, panel, { slug, onChange }) {
         if (label !== distance.textContent) distance.textContent = label;
       }
       if (!isOpen()) return;
-      showAttribution(Object.values(routes ?? {}).some(route => route?.status === "ok"));
       layer?.remove();
       layer = undefined;
       routePoints = [];
@@ -196,7 +185,7 @@ export function createRoutePanel(map, panel, { slug, onChange }) {
       loadRoutes();
       refresh();
       onChange();
-      rows.find(row => row.id === mode).button.focus({ preventScroll: overlaysMap() });
+      rows.find(row => row.id === mode).button.focus({ preventScroll: true });
     }
 
     function toggle() {

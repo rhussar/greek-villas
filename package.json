@@ -16,6 +16,7 @@
     "@fontsource/inter": "^5.3.2",
     "@fontsource/stix-two-text": "^5.3.1",
     "@mapbox/vector-tile": "^3.0.0",
+    "heic-to": "^1.6.7",
     "ipaddr.js": "^2.5.0",
     "leaflet": "^1.9.4",
     "libphonenumber-js": "1.13.19",

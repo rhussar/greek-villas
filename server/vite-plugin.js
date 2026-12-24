@@ -5,7 +5,7 @@ import { Readable } from "node:stream";
 import { ENTRY_ASSETS, familyEntry, isFamilyPage } from "../cloudflare/family-entry.js";
 import { viewerAccess } from "./access.js";
 import { handleApi } from "./router.js";
-import { propertyPageSlug, renderPropertyPage } from "./property-page.js";
+import { coverSlug, propertyPageSlug, propertyPreview, renderCover, renderPropertyPage } from "./property-page.js";
 
 function readRequest(req) {
   const host = req.headers.host || "127.0.0.1";
@@ -44,12 +44,22 @@ function lookbookMiddleware(loadShell) {
     try {
       const request = readRequest(req);
       if (!pathname.startsWith("/api/")) {
+        const cover = coverSlug(request, pathname);
+        if (cover) {
+          const response = await renderCover(request, cover, async path => {
+            const file = resolve("public", path.slice(1));
+            if (!existsSync(file)) return new Response(null, { status: 404 });
+            const type = path.endsWith(".webp") ? "webp" : path.endsWith(".png") ? "png" : "jpeg";
+            return new Response(await readFile(file), { headers: { "content-type": "image/" + type } });
+          });
+          return await writeResponse(res, response);
+        }
         const slug = propertyPageSlug(req, pathname);
         const access = await viewerAccess(request, { requireFamilyAccess: true });
         if (!access.family && !access.scout) {
           const page = slug || (["GET", "HEAD"].includes(req.method) && isFamilyPage(pathname));
           return await writeResponse(res, page
-            ? familyEntry(request, { previewOwner: access.ownerIdentity?.simulated === true })
+            ? familyEntry(request, { preview: slug ? await propertyPreview(slug) : null, previewOwner: access.ownerIdentity?.simulated === true })
             : new Response(null, { status: 404, headers: { "cache-control": "private, no-store" } }));
         }
         if (slug) return await writeResponse(res, await renderPropertyPage(request, slug, loadShell(req.url)));

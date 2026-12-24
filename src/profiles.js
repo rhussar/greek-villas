@@ -1,3 +1,4 @@
+import { cropPhoto, openPhoto } from "./profile-photo.js";
 import { escapeHtml } from "./html.js";
 import { openListingRequests } from "./listing-requests.js";
 import "./profiles.css";
@@ -41,27 +42,8 @@ export function profileButton(profile) {
     title="${escapeHtml(profile.name)} · Switch or edit profile" aria-haspopup="dialog">${avatar(profile)}</button>`;
 }
 
-async function photoThumbnail(file) {
-  const image = new Image();
-  const url = URL.createObjectURL(file);
-  try {
-    image.src = url;
-    await image.decode();
-    const side = Math.min(image.naturalWidth, image.naturalHeight);
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 256;
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#f9f9f7";
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
-    return canvas.toDataURL("image/jpeg", .86);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-export function openProfiles(profiles, current, onSelect, access, opener, properties) {
-  profiles = profiles.filter(profile => profile.canManage);
+export function openProfiles(profiles, current, onSelect, access, opener) {
+  profiles = [...profiles].sort((a, b) => Number(b.id === current?.id) - Number(a.id === current?.id));
   const dialog = document.createElement("dialog");
   dialog.className = "profiles";
   dialog.setAttribute("aria-labelledby", "profiles-title");
@@ -79,22 +61,24 @@ export function openProfiles(profiles, current, onSelect, access, opener, proper
   }
 
   function list() {
-    const canSwitch = profiles.length > 1;
+    const canSwitch = profiles.filter(profile => profile.canManage).length > 1;
+    const limit = 4;
     const rows = profiles.map((profile, index) => {
       const selected = profile.id === current?.id;
       const name = escapeHtml(profile.name);
       const identity = `${avatar(profile)}<span class="profile-name">${name}</span>`;
-      return `<div class="profile-row">
-        ${canSwitch
+      return `<div class="profile-row"${index >= limit ? " hidden" : ""}>
+        ${canSwitch && profile.canManage
           ? `<button type="button" class="profile-identity ui-button ui-quiet" data-choose="${index}" aria-pressed="${selected}">
               ${identity}${selected ? check : ""}
             </button>`
           : `<div class="profile-identity">${identity}</div>`}
-        <button type="button" class="ui-button ui-icon ui-quiet" data-edit="${index}" aria-label="Edit ${name}">${edit}</button>
+        ${profile.canManage ? `<button type="button" class="ui-button ui-icon ui-quiet" data-edit="${index}" aria-label="Edit ${name}">${edit}</button>` : ""}
       </div>`;
     }).join("");
     dialog.innerHTML = `<section class="profile-menu">${heading("Family profiles", "ui-quiet")}
       ${rows}
+      ${profiles.length > limit ? '<button type="button" class="profile-menu-action ui-button ui-quiet" data-more aria-expanded="false">See more</button>' : ""}
       <div class="profile-action-group">
         <button class="profile-menu-action ui-button ui-quiet" type="button" data-add-listing aria-haspopup="dialog">${add} Add listing</button>
       </div>
@@ -109,6 +93,13 @@ export function openProfiles(profiles, current, onSelect, access, opener, proper
     title.tabIndex = -1;
     title.autofocus = true;
     if (dialog.open) title.focus({ preventScroll: true });
+    dialog.querySelector("[data-more]")?.addEventListener("click", event => {
+      const button = event.currentTarget;
+      const expanded = button.getAttribute("aria-expanded") === "true";
+      for (const row of Array.from(dialog.querySelectorAll(".profile-row")).slice(limit)) row.hidden = expanded;
+      button.setAttribute("aria-expanded", String(!expanded));
+      button.textContent = expanded ? "See more" : "See less";
+    });
     dialog.querySelectorAll("[data-choose]").forEach(b => b.onclick = () => choose(profiles[b.dataset.choose]));
     dialog.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editor(profiles[b.dataset.edit]));
     dialog.querySelector("[data-add-listing]").onclick = () => {
@@ -132,105 +123,42 @@ export function openProfiles(profiles, current, onSelect, access, opener, proper
     });
   }
 
-  async function inviteEditor() {
+  function inviteEditor() {
     dialog.innerHTML = `<form class="invite-editor">${heading("Invite family")}
-      <label>Profile<select name="recipient" disabled><option value="">New family member</option></select></label>
-      <label>Open to<select name="destination"><option value="/">Shortlist</option></select></label>
-      <p data-terms></p>
+      <p data-terms>Share one link in your family chat. Anyone with the link can join for 72 hours.</p>
       <p role="alert"></p>
-      <button type="submit" class="ui-button ui-primary" aria-live="polite" disabled>Copy invite link</button>
+      <button type="submit" class="ui-button ui-primary" aria-live="polite">Copy invite link</button>
       <input type="text" readonly hidden aria-label="Invite link" autocomplete="off">
-      <div data-links></div>
-      <small data-revoke-note>Revoking a link leaves signed-in devices connected.</small>
     </form>`;
     const title = dialog.querySelector("#profiles-title");
     title.tabIndex = -1;
     title.focus({ preventScroll: true });
     const form = dialog.querySelector("form");
-    const { recipient, destination } = form.elements;
     const submit = form.querySelector('[type="submit"]');
     const error = form.querySelector('[role="alert"]');
-    const links = form.querySelector("[data-links]");
     const link = form.querySelector("input[readonly]");
     link.onclick = () => link.select();
-    for (const home of properties) {
-      const path = `/property/${home.slug}`;
-      destination.add(new Option(home.title, path, false, location.pathname.replace(/\/+$/, "") === path));
-    }
-
     let pending;
-    function resetCopy() {
-      pending = null;
-      link.hidden = true;
-      link.value = "";
-      submit.textContent = "Copy invite link";
-      form.querySelector("[data-terms]").textContent = recipient.value
-        ? "This link gives access to the selected profile and its votes. Send it only to that person. Expires in 72 hours."
-        : "Invite one person per link. Each link expires in 72 hours.";
-    }
-    form.onchange = resetCopy;
-    resetCopy();
-
-    async function invites(path = "", body) {
-      const response = await fetch("/api/family-invites" + path, body && {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    async function createInviteUrl() {
+      const response = await fetch("/api/family-invites", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ group: true }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Couldn’t manage invitations.");
-      return result;
-    }
-    function addLink(invite, prepend = false) {
-      const row = document.createElement("div");
-      row.className = "invite-row";
-      const expires = new Date(invite.expires_at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "medium" });
-      const label = invite.name || "New family member";
-      row.innerHTML = `<span>${escapeHtml(label)} · ${invite.redeemed_at ? "Used" : "Pending"}
-        <small>Expires ${escapeHtml(expires)}</small></span>
-        <button type="button" class="ui-button ui-quiet" aria-label="Revoke invite for ${escapeHtml(label)} expiring ${escapeHtml(expires)}">Revoke</button>`;
-      const revoke = row.querySelector("button");
-      revoke.onclick = async () => {
-        revoke.disabled = true;
-        error.textContent = "";
-        try {
-          await invites("/revoke", { id: invite.id });
-          if (link.dataset.id === invite.id) resetCopy();
-          row.remove();
-        } catch (failure) {
-          error.textContent = failure.message;
-          revoke.disabled = false;
-        }
-      };
-      if (prepend) links.prepend(row);
-      else links.append(row);
-    }
-    try {
-      const result = await invites();
-      for (const { id, name } of result.recipients) {
-        const duplicate = result.recipients.some(other => other.name === name && other.id !== id);
-        recipient.add(new Option(duplicate ? `${name} · ${id.slice(0, 6)}` : name, id));
-      }
-      for (const invite of result.invites) addLink(invite);
-      recipient.disabled = submit.disabled = false;
-    } catch (failure) {
-      error.textContent = failure.message;
-      return;
-    }
-    async function createInviteUrl() {
-      const result = await invites("", { profileId: recipient.value || null });
+      if (!response.ok) throw new Error(result.error || "Couldn’t create an invitation.");
       const url = new URL(location.origin);
-      url.pathname = destination.value;
-      url.hash = new URLSearchParams({ join: result.code, ...(recipient.value && { restore: "1" }) });
-      link.dataset.id = result.id;
+      url.pathname = "/";
+      url.hash = new URLSearchParams({ join: result.code });
       link.value = pending = url.href;
       link.hidden = false;
-      addLink({ id: result.id, expires_at: result.expiresAt, name: recipient.selectedOptions[0].text }, true);
       return pending;
     }
     form.onsubmit = async event => {
       event.preventDefault();
       if (submit.disabled) return;
       const clipboard = navigator.clipboard;
-      recipient.disabled = destination.disabled = submit.disabled = true;
+      submit.disabled = true;
       submit.textContent = "Copying…";
       error.textContent = "";
 
@@ -252,10 +180,9 @@ export function openProfiles(profiles, current, onSelect, access, opener, proper
         error.textContent = "Select the link below and copy it manually.";
       }
       if (copied.status === "fulfilled") {
-        pending = null;
-        submit.textContent = "Copied · Create another link";
+        submit.textContent = "Copied · Copy again";
       } else submit.textContent = "Copy invite link";
-      recipient.disabled = destination.disabled = submit.disabled = false;
+      submit.disabled = false;
     };
   }
 
@@ -264,11 +191,22 @@ export function openProfiles(profiles, current, onSelect, access, opener, proper
     dialog.innerHTML = `<form>
       ${heading("Edit profile")}
       <div class="profile-fields">
-        <input type="file" accept="image/*" hidden>
+        <input type="file" accept="image/*,.heic,.heif,.avif,.webp,.jfif" hidden>
         <button type="button" class="ui-button ui-glass" data-upload></button>
         <input type="text" id="profile-name" required maxlength="50" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Name" placeholder="Name">
       </div>
-      <button type="button" class="ui-button ui-quiet" data-remove hidden>Remove photo</button>
+      <div class="photo-tools" hidden>
+        <button type="button" class="ui-button ui-quiet" data-crop>Crop photo</button>
+        <button type="button" class="ui-button ui-quiet" data-remove>Remove photo</button>
+      </div>
+      <div class="photo-crop" hidden>
+        <p>Drag to position your photo.</p>
+        <div data-preview></div>
+        <div class="crop-actions">
+          <button type="button" class="ui-button ui-quiet" data-cancel>Cancel</button>
+          <button type="button" class="ui-button ui-primary" data-apply>Use photo</button>
+        </div>
+      </div>
       <p role="alert"></p>
       <button type="submit" class="ui-button ui-primary">Save ${check}</button>
     </form>`;
@@ -277,6 +215,14 @@ export function openProfiles(profiles, current, onSelect, access, opener, proper
     const file = form.querySelector('[type="file"]');
     const upload = form.querySelector("[data-upload]");
     const remove = form.querySelector("[data-remove]");
+    const tools = form.querySelector(".photo-tools");
+    const crop = form.querySelector(".photo-crop");
+    const viewport = crop.querySelector("[data-preview]");
+    const fields = form.querySelector(".profile-fields");
+    const title = form.querySelector("h2");
+    let source;
+    let image;
+    let getPhoto;
     const submit = form.querySelector('[type="submit"]');
     const error = form.querySelector('[role="alert"]');
     name.value = existing.name;
@@ -285,32 +231,75 @@ export function openProfiles(profiles, current, onSelect, access, opener, proper
       const displayName = name.value.trim();
       upload.innerHTML = avatar({ name: displayName, photo: src, colorIndex: existing.colorIndex }) +
         (displayName || src ? `<span class="camera-badge">${camera}</span>` : "");
-      remove.hidden = !src;
+      tools.hidden = !src || !crop.hidden;
       upload.title = src ? "Change photo" : "Add photo";
       upload.setAttribute("aria-label", upload.title);
       name.setCustomValidity(displayName ? "" : "Enter a name.");
-      submit.disabled = upload.disabled;
+      submit.disabled = upload.disabled || !crop.hidden;
     }
     preview();
     name.oninput = preview;
     name.focus();
     upload.onclick = () => file.click();
-    remove.onclick = () => { photo = null; preview(); };
-    file.onchange = async () => {
-      if (!file.files.length) return;
+    remove.onclick = () => {
+      photo = null;
+      source = null;
+      preview();
+    };
+
+    function finishCrop(apply) {
+      if (apply) {
+        photo = getPhoto();
+        source = image;
+      }
+      image = getPhoto = null;
+      viewport.replaceChildren();
+      title.textContent = "Edit profile";
+      crop.hidden = true;
+      fields.hidden = submit.hidden = false;
+      preview();
+      upload.focus({ preventScroll: true });
+    }
+
+    async function startCrop(load) {
       upload.disabled = remove.disabled = submit.disabled = true;
+      tools.hidden = true;
       upload.setAttribute("aria-busy", "true");
-      error.textContent = "";
+      error.textContent = "Opening photo…";
       try {
-        photo = await photoThumbnail(file.files[0]);
+        image = await load();
+        if (!dialog.open) return;
+        getPhoto = cropPhoto(viewport, image);
+        error.textContent = "";
+        title.textContent = "Crop photo";
+        fields.hidden = submit.hidden = true;
+        crop.hidden = false;
+        viewport.querySelector("canvas").focus({ preventScroll: true });
       } catch {
-        error.textContent = "Couldn’t open that photo. Try a JPEG or PNG.";
+        error.textContent = "Couldn’t read this image. Choose another photo or export it as a JPEG.";
       } finally {
-        file.value = "";
         upload.disabled = remove.disabled = false;
         upload.removeAttribute("aria-busy");
         preview();
       }
+    }
+    crop.querySelector("[data-apply]").onclick = () => finishCrop(true);
+    crop.querySelector("[data-cancel]").onclick = () => finishCrop(false);
+    dialog.oncancel = event => {
+      if (crop.hidden) return;
+      event.preventDefault();
+      finishCrop(false);
+    };
+    form.querySelector("[data-crop]").onclick = () => startCrop(async () => {
+      if (source) return source;
+      const response = await fetch(existing.photo);
+      if (!response.ok) throw new Error("Photo unavailable");
+      return openPhoto(await response.blob());
+    });
+    file.onchange = () => {
+      const selected = file.files[0];
+      file.value = "";
+      if (selected) startCrop(() => openPhoto(selected));
     };
     form.onsubmit = async event => {
       event.preventDefault();

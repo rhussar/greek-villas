@@ -613,7 +613,7 @@ export async function handleApi(request, { requireFamilyAccess = false, notifyFa
     if (request.method === "POST" && ["family-invites", "family-link"].includes(parts[1]) && parts.length === 2) {
       if (!admin) return denied(access);
       const body = await readBody(request);
-      return json(await createFamilyInvite(access, body.profileId), 201);
+      return json(await createFamilyInvite(access, body.profileId, body.group === true), 201);
     }
 
     if (request.method === "GET" && parts[1] === "family-invites" && parts.length === 2) {

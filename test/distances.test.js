@@ -4,11 +4,13 @@ import { distanceLabel, distanceText } from "../src/distances.js";
 import { getNearby } from "../server/nearby.js";
 
 test("walking and driving distances display miles, including short routes", () => {
-  assert.equal(distanceLabel(1609.344), "1 mi");
+  assert.equal(distanceLabel(1609.344), "1.0 mi");
+  assert.equal(distanceLabel(805), "0.5 mi");
+  assert.equal(distanceLabel(3540), "2.2 mi");
   assert.equal(distanceLabel(5000), "3.1 mi");
-  assert.equal(distanceLabel(200), "0.12 mi");
-  assert.equal(distanceLabel(8), "<0.01 mi");
-  assert.equal(distanceLabel(0), "0 mi");
+  assert.equal(distanceLabel(200), "0.1 mi");
+  assert.equal(distanceLabel(8), "0.0 mi");
+  assert.equal(distanceLabel(0), "0.0 mi");
   assert.equal(distanceLabel(null), null);
 });
 
@@ -25,6 +27,6 @@ test("nearby labels update for existing saved distances without changing numeric
     map: { lat: 37, lng: 25 },
     nearbyOverride: { beach: place, bakery: place, taverna: place, kiteBeach: place },
   });
-  assert.equal(result.nearby.beach.distanceLabel, "2 mi");
+  assert.equal(result.nearby.beach.distanceLabel, "2.0 mi");
   assert.equal(result.nearby.beach.distanceKm, 3.2);
 });
