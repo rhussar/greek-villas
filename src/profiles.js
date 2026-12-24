@@ -184,7 +184,7 @@ export function openProfiles(profiles, current, onSelect, access, opener) {
       <div class="profile-fields">
         <input type="file" accept="image/*" hidden>
         <button type="button" class="ui-button ui-glass" data-upload></button>
-        <input type="text" id="profile-name" required maxlength="50" autocomplete="off" aria-label="Name" placeholder="Name">
+        <input type="text" id="profile-name" required maxlength="50" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Name" placeholder="Name">
       </div>
       <button type="button" class="ui-button ui-quiet" data-remove hidden>Remove photo</button>
       <p role="alert"></p>
@@ -271,20 +271,22 @@ export function invitationFromLocation() {
 export function openFamilyAccess(access, code = "") {
   if (document.querySelector("dialog.family-access")) return;
   const dialog = document.createElement("dialog");
-  dialog.className = "profiles family-access";
+  dialog.className = code ? "profiles family-access family-invitation" : "profiles family-access";
   dialog.setAttribute("aria-labelledby", "family-access-title");
   dialog.innerHTML = `<form>
-    <header><h2 id="family-access-title">Family access</h2>
-      <button type="button" class="ui-button ui-glass ui-icon" data-close aria-label="Close family access">${close}</button></header>
-    <p>Use your family invitation to join. You do not need a Grok account.</p>
-    <label class="family-access-label">Your name <input name="name" maxlength="50" autocomplete="name" placeholder="Name"></label>
-    <label class="family-access-label">Invite code <input name="code" required maxlength="32" autocomplete="off" spellcheck="false" value="${escapeHtml(code)}"></label>
+    <header><h2 id="family-access-title">${code ? "You’re invited" : "Family access"}</h2>
+      ${code ? "" : `<button type="button" class="ui-button ui-glass ui-icon" data-close aria-label="Close family access">${close}</button>`}</header>
+    <p>${code ? "Share likes and dislikes with the family. No account needed." : "Use your invitation to share votes with the family."}</p>
+    <label class="family-access-label">Your name <input name="name" maxlength="50" autocomplete="name" autocapitalize="words" placeholder="Name"></label>
+    ${code ? `<input type="hidden" name="code" value="${escapeHtml(code)}">` :
+      '<label class="family-access-label">Invite code <input name="code" required maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>'}
     <p role="alert"></p>
     <button type="submit" class="ui-button ui-primary">Join family</button>
-    ${access.signedIn ? "" : `<a class="family-owner-signin" href="/__cursor/sign-in?return_to=${encodeURIComponent(location.pathname)}">App owner? Sign in with Grok</a>`}
+    <button type="submit" class="ui-button ui-quiet" data-guest>Continue as guest</button>
+    ${code || access.signedIn ? "" : `<a class="family-owner-signin" href="/__cursor/sign-in?return_to=${encodeURIComponent(location.pathname)}">App owner? Sign in with Grok</a>`}
   </form>`;
   const form = dialog.querySelector("form");
-  const submit = form.querySelector('[type="submit"]');
+  const actions = [...form.querySelectorAll('[type="submit"]')];
   const error = form.querySelector('[role="alert"]');
   dialog.onclose = () => dialog.remove();
   dialog.onclick = event => {
@@ -292,20 +294,21 @@ export function openFamilyAccess(access, code = "") {
   };
   form.onsubmit = async event => {
     event.preventDefault();
-    submit.disabled = true;
+    const guest = event.submitter?.hasAttribute("data-guest") === true;
+    actions.forEach(button => { button.disabled = true; });
     error.textContent = "";
     try {
       const response = await fetch("/api/family-access", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code: form.elements.code.value.trim(), name: form.elements.name.value.trim() }),
+        body: JSON.stringify({ code: form.elements.code.value.trim(), name: guest ? "" : form.elements.name.value.trim(), guest }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       location.reload();
     } catch (failure) {
       error.textContent = failure.message || "Couldn’t join the family.";
-      submit.disabled = false;
+      actions.forEach(button => { button.disabled = false; });
     }
   };
   document.getElementById("app").append(dialog);

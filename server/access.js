@@ -160,7 +160,7 @@ export async function createFamilyInvite(access, profileId) {
   });
 }
 
-export async function redeemFamilyInvite(access, code, name) {
+export async function redeemFamilyInvite(access, code, name, { guest = false } = {}) {
   if (access.identity.kind === "key") throw accessError("Scouts cannot redeem family invitations.");
   if (access.family) throw accessError("This browser already has family access. Open the invitation on the recipient's device.", 409);
   if (typeof code !== "string" || !/^[A-Za-z0-9_-]{32}$/.test(code.trim())) {
@@ -177,7 +177,7 @@ export async function redeemFamilyInvite(access, code, name) {
     if (!invite) throw accessError("This invitation has expired or was already used.", 403);
     const signedPerson = access.identity.verified && access.identity.kind === "person";
     const sub = invite.target_account || (signedPerson ? access.identity.sub : `family:${randomUUID()}`);
-    let displayName = typeof name === "string" ? name.trim() : "";
+    let displayName = guest ? "Guest" : typeof name === "string" ? name.trim() : "";
     if (signedPerson && !displayName) displayName = access.identity.name?.trim().slice(0, 50) || "";
     if (invite.target_account) {
       const [member] = await query("select display_name from family_members where stage = $1 and account_sub = $2 and role = 'member'",

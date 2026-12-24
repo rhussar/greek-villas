@@ -33,6 +33,7 @@ let mapDrawMode = false;
 let mapMobileView = "map";
 let sidebarOpen = true;
 let currentProfile;
+let pendingInvitation;
 let familyRevision = 0;
 let headerScrollTop = 0;
 let data = { title: "Greece House Scout", properties: [], landmarks: {}, access: {} };
@@ -63,6 +64,7 @@ const BOT_ICONS = {
 };
 
 const RONAN_BOT_NAME = /^(?:greece house scout|ronan(?: hussar)?(?:['’]s)?(?: (?:grok )?bot)?)$/i;
+const DAD_BOT_NAME = /^greek villas\s*[-–—]\s*dad$/i;
 
 function propertyBySlug(slug) {
   return data.properties.find((property) => property.slug === slug);
@@ -149,19 +151,17 @@ function researchedBadge(property) {
   if (!data.access.family) return "";
   const bot = property.researchedBy || {};
   const botName = bot.name?.trim() || "Unknown bot";
-  const isRonan = bot.icon === "ronan" || RONAN_BOT_NAME.test(botName);
+  const isDad = DAD_BOT_NAME.test(botName);
+  const isRonan = !isDad && (bot.icon === "ronan" || RONAN_BOT_NAME.test(botName));
+  const portrait = isDad ? "/api/bot-avatar?bot=dad" : isRonan ? "/api/bot-avatar" : null;
   const name = isRonan ? "Ronan’s bot" : botName;
   const accent = /^#[0-9a-f]{6}$/i.test(bot.accent) ? bot.accent : "#3d7f90";
-  const initials = name.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
-  const icon = isRonan
-    ? `<img src="/api/bot-avatar" width="24" height="24" loading="lazy" decoding="async" alt="">`
-    : (Object.hasOwn(BOT_ICONS, bot.icon) ? BOT_ICONS[bot.icon] : escapeHtml(initials));
-  return `
-    <button type="button" class="bot-badge" data-bot-settings style="--bot-accent: ${accent}" aria-label="Bot settings, added by ${escapeHtml(name)}" title="Bot settings · Added by ${escapeHtml(name)}">
-      <span class="bot-badge-icon ${isRonan ? "bot-badge-portrait" : ""}" aria-hidden="true">${icon}</span>
-      ${escapeHtml(name)}
-    </button>
-  `;
+  const icon = portrait
+    ? `<img src="${portrait}" width="24" height="24" loading="lazy" decoding="async" alt="">`
+    : (Object.hasOwn(BOT_ICONS, bot.icon) ? BOT_ICONS[bot.icon] : BOT_ICONS.compass);
+  return `<button type="button" class="bot-badge ui-button" data-bot-settings style="--bot-accent: ${accent}" aria-haspopup="dialog" aria-label="Bot settings, added by ${escapeHtml(name)}" title="Bot settings · Added by ${escapeHtml(name)}">
+      <span class="bot-badge-icon ${portrait ? "bot-badge-portrait" : ""}" aria-hidden="true">${icon}</span>
+    </button>`;
 }
 
 function familyVotes(property) {
@@ -246,7 +246,7 @@ function openComment(button) {
     <form>
       <p>${escapeHtml(propertyBySlug(slug).title)}</p>
       <label id="comment-prompt" for="comment-text">${vote === "like" ? "What did you like?" : "What didn’t work for you?"}</label>
-      <textarea id="comment-text" maxlength="500" rows="3" autofocus placeholder="Add a comment for the family"></textarea>
+      <textarea id="comment-text" maxlength="500" rows="3" autocapitalize="sentences" autofocus placeholder="Add a comment for the family"></textarea>
       <p role="alert"></p>
       <div><button type="button" class="ui-button ui-quiet">Cancel</button><button type="submit" class="ui-button ui-primary" disabled>Save</button></div>
     </form>`;
@@ -435,13 +435,10 @@ function bindGallery(card) {
 
 function propertyLocation(property) {
   const { area, island } = property;
-  return `<div class="listing-info">
-    <p class="place">
+  return `<p class="place">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
       ${escapeHtml(area)}, ${escapeHtml(island)}
-    </p>
-    ${researchedBadge(property)}
-  </div>`;
+    </p>`;
 }
 
 function propertyPriceAndSpecs(property, { showTimeline = false } = {}) {
@@ -463,6 +460,7 @@ function propertyPriceAndSpecs(property, { showTimeline = false } = {}) {
 function homeCard(property, index) {
   const { slug, title, viewNote, note } = property;
   const href = `/property/${escapeHtml(slug)}`;
+  const badge = researchedBadge(property);
   return `
     <article class="home-card" data-home="${escapeHtml(slug)}" aria-labelledby="title-${escapeHtml(slug)}">
       ${gallery(property, index === 0)}
@@ -474,8 +472,8 @@ function homeCard(property, index) {
           ${voteButtons(slug, "index-action")}
         </div>
         ${propertyPriceAndSpecs(property)}
-        ${viewNote ? `<p class="home-view">${escapeHtml(viewNote)}</p>` : ""}
-        ${note ? `<p class="note">${escapeHtml(note)}</p>` : ""}
+        ${viewNote || (!note && badge) ? `<p class="home-view">${escapeHtml(viewNote || "")} ${badge}</p>` : ""}
+        ${note ? `<p class="note">${escapeHtml(note)} ${viewNote ? "" : badge}</p>` : ""}
         ${familyVotes(property)}
       </div>
     </article>`;
@@ -789,6 +787,7 @@ function bindPropertyMap(mapEl, property) {
 function renderProperty(property) {
   const backLabel = history.state?.shortlist?.startsWith("/map") ? "Back to map" : "Back to shortlist";
   const contact = listingContact(property);
+  const badge = researchedBadge(property);
   document.title = `${property.title} · ${data.title}`;
   document.body.classList.add("is-detail");
   const hero = property.photos[property.heroIndex] || property.photos[0];
@@ -835,12 +834,12 @@ function renderProperty(property) {
             ${propertyPriceAndSpecs(property, { showTimeline: true })}
           </div>
           ${familyVotes(property)}
-          ${property.note ? `<p class="note detail-note">${escapeHtml(property.note)}</p>` : ""}
+          ${property.note || (!property.overview && badge) ? `<p class="note detail-note">${escapeHtml(property.note || "")} ${property.overview ? "" : badge}</p>` : ""}
         </div>
       </div>
       ${property.overview ? `<section class="overview">
         <h2 class="section-heading">The residence</h2>
-        <p class="overview-copy">${escapeHtml(property.overview)}</p>
+        <p class="overview-copy">${escapeHtml(property.overview)} ${badge}</p>
       </section>` : ""}
       ${
         viewPhoto
@@ -998,7 +997,7 @@ bindHomeFilter(id => {
 
 document.addEventListener("click", (event) => {
   if (event.target.closest("[data-family-access]")) {
-    openFamilyAccess(data.access);
+    openFamilyAccess(data.access, pendingInvitation);
     return;
   }
   const profileControl = event.target.closest(".profile-button");
@@ -1167,11 +1166,29 @@ async function boot() {
     document.addEventListener("visibilitychange", refreshFamily);
     window.setInterval(refreshFamily, 30000);
     render();
-    const invitation = invitationFromLocation();
-    if (invitation && !data.access.family) openFamilyAccess(data.access, invitation);
+    pendingInvitation = invitationFromLocation() || undefined;
+    if (pendingInvitation && !data.access.family) openFamilyAccess(data.access, pendingInvitation);
   } catch {
     app.innerHTML = `<p class="empty">The shortlist could not be loaded.</p>`;
   }
+}
+
+const formViewport = window.visualViewport;
+if (formViewport) {
+  function updateFormViewport() {
+    const root = document.documentElement;
+    const { height, offsetTop, scale } = formViewport;
+    const clipped = scale === 1 && height < window.innerHeight - 2;
+    root.toggleAttribute("data-clipped-form-viewport", clipped);
+    root.toggleAttribute("data-short-form-viewport", scale === 1 && height < 440);
+    if (clipped) {
+      root.style.setProperty("--form-viewport-height", `${height}px`);
+      root.style.setProperty("--form-viewport-top", `${offsetTop}px`);
+    }
+  }
+  formViewport.addEventListener("resize", updateFormViewport);
+  formViewport.addEventListener("scroll", updateFormViewport);
+  updateFormViewport();
 }
 
 boot();

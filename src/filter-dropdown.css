@@ -28,7 +28,6 @@
 
 .filter-trigger {
   gap: 8px;
-  min-width: 132px;
   padding-inline: 14px;
 }
 
@@ -80,8 +79,7 @@
 .filter-option:focus-visible { outline-offset: -2px; }
 
 @media (max-width: 560px) {
-  .filter-trigger { min-width: 0; gap: 5px; padding-inline: 9px; }
-  .filter-trigger .filter-count { display: none; }
+  .filter-trigger { gap: 5px; padding-inline: 9px; }
   .filter-menu { right: -12px; }
 }
 

@@ -271,16 +271,8 @@ button {
   stroke-width: 1.65;
 }
 
-.listing-info {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 8px;
-}
-
 .place {
-  margin: 0;
+  margin: 8px 0 0;
   gap: 6px;
   font-size: 18px;
 }
@@ -380,6 +372,26 @@ button {
   outline-offset: 4px;
 }
 
+:is(input:not([type]), input[type="text"], input[type="url"], textarea, select):focus {
+  outline: 2px solid #547891;
+  outline-offset: -1px;
+}
+
+@media (max-width: 710px), (any-pointer: coarse) {
+  :root dialog :is(input:not([type]), input[type="text"], input[type="url"], textarea, select) {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* Keep form dialogs in the visible area when the keyboard overlays the layout viewport. */
+:root[data-clipped-form-viewport] dialog:is(.profiles:has(form), .listing-dialog, .comment-dialog, .bot-settings) {
+  position: fixed;
+  inset: calc(var(--form-viewport-top) + 12px) 0
+    calc(100% - var(--form-viewport-top) - var(--form-viewport-height) + 12px);
+  margin: auto;
+  max-height: calc(var(--form-viewport-height) - 24px);
+}
+
 @media (max-width: 1150px) {
   .home-card { grid-template-columns: 54% minmax(0, 1fr); gap: 3.5vw; }
   .gallery-stage { aspect-ratio: 1.32; }
@@ -413,8 +425,7 @@ button {
   .next { right: 10px; }
   .photo-count { bottom: 10px; }
   .home-title, .detail-title { font-size: 29px; }
-  .listing-info { margin-top: 4px; }
-  .place { font-size: 16px; }
+  .place { margin-top: 4px; font-size: 16px; }
   .home-actions { gap: 8px; margin: 22px 0 16px; }
   .home-actions a { padding-inline: 16px; }
 }
@@ -472,7 +483,7 @@ button {
   overflow-wrap: anywhere;
 }
 
-.detail-heading .listing-info {
+.detail-heading .place {
   margin-top: 14px;
   color: var(--muted);
 }
@@ -755,7 +766,6 @@ button {
   font: inherit;
   resize: vertical;
 }
-.comment-dialog textarea:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
 .comment-dialog form div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 16px; }
 .comment-dialog button { padding: 0 16px; min-height: 44px; font-weight: 500; border-radius: 99px; }
 
@@ -1266,18 +1276,13 @@ button {
 }
 
 .bot-badge {
-  display: inline-flex;
-  align-items: center;
-  overflow-wrap: anywhere;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 400;
-  letter-spacing: 0.01em;
-  text-align: left;
+  width: 44px;
+  height: 44px;
+  margin-block: -10px;
+  vertical-align: middle;
 }
 
-.bot-badge:hover { color: var(--blue); }
+.bot-badge:is(:hover, :active) .bot-badge-icon { box-shadow: 0 0 0 4px var(--tint); }
 
 .bot-badge-icon {
   display: inline-flex;

@@ -21,14 +21,14 @@ function requirementsHtml(requirements) {
 function editorRow(item = { title: "", details: "", priority: "preferred" }) {
   return `<div class="bot-requirement-editor">
     <div class="bot-editor-heading">
-      <label>Requirement<input name="title" required maxlength="80" value="${escapeHtml(item.title)}"></label>
+      <label>Requirement<input name="title" required maxlength="80" autocapitalize="sentences" value="${escapeHtml(item.title)}"></label>
       <label>Priority<select name="priority">
         <option value="required"${item.priority === "required" ? " selected" : ""}>Must have</option>
         <option value="preferred"${item.priority === "preferred" ? " selected" : ""}>Preference</option>
       </select></label>
       <button type="button" class="bot-remove ui-button ui-icon" data-remove-requirement aria-label="Remove requirement" title="Remove requirement">${closeIcon}</button>
     </div>
-    <label>Details<textarea name="details" required maxlength="1000" rows="2">${escapeHtml(item.details)}</textarea></label>
+    <label>Details<textarea name="details" required maxlength="1000" rows="2" autocapitalize="sentences">${escapeHtml(item.details)}</textarea></label>
   </div>`;
 }
 
@@ -130,7 +130,13 @@ export function openBotSettings(opener) {
   const saveStatus = form.querySelector("[data-save-status]");
   const status = dialog.querySelector("[data-requirement-status]");
   const connection = dialog.querySelector('[data-settings-panel="connection"]');
+  const body = dialog.querySelector(".bot-settings-body");
   let settings;
+
+  function resetScroll() {
+    body.scrollTop = 0;
+    dialog.scrollTop = 0;
+  }
 
   function showRequirements() {
     list.innerHTML = requirementsHtml(settings.requirements);
@@ -163,7 +169,7 @@ export function openBotSettings(opener) {
       dialog.querySelectorAll("[data-settings-panel]").forEach(panel => {
         panel.hidden = panel.dataset.settingsPanel !== button.dataset.settingsTab;
       });
-      dialog.querySelector(".bot-settings-body").scrollTop = 0;
+      resetScroll();
     };
   });
 
@@ -200,7 +206,7 @@ export function openBotSettings(opener) {
       settings = result.botSettings;
       showRequirements();
       status.textContent = "Saved. Scouts will see the updated brief on their next check.";
-      dialog.querySelector(".bot-settings-body").scrollTop = 0;
+      resetScroll();
     } catch (error) {
       saveStatus.textContent = error.message || "Couldn’t save requirements. Please try again.";
     } finally {

@@ -16,6 +16,7 @@ const MAX_BODY_BYTES = 4_000_000;
 const MAX_PHOTOS = 40;
 const MAX_BLUEPRINTS = 12;
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const BOT_AVATAR_FILES = new Map([["ronan", "ronan.png"], ["dad", "dad.png"]]);
 const SEARCH_INSTRUCTIONS = [
   BOT_SETTINGS_INSTRUCTIONS,
   "Before each search, read GET /api/feedback and GET /api/properties. Use the latest family decisions and compare all existing homes, including unrated ones, by listing URL, agency reference, location, specifications and photos.",
@@ -556,11 +557,11 @@ function denied(access) {
   return json({ error: "Private family or authorized scout access required." }, access.identity.verified ? 403 : 401);
 }
 
-async function readBotAvatar() {
+async function readBotAvatar(filename) {
   // Prefer a cwd-relative path so the production function tracer includes the file.
   const paths = [
-    join(process.cwd(), "server/assets/ronan.png"),
-    fileURLToPath(new URL("./assets/ronan.png", import.meta.url)),
+    join(process.cwd(), "server/assets", filename),
+    fileURLToPath(new URL(`./assets/${filename}`, import.meta.url)),
   ];
   let lastError;
   for (const path of paths) {
@@ -607,7 +608,9 @@ export async function handleApi(request) {
 
     if (request.method === "GET" && parts[1] === "bot-avatar" && parts.length === 2) {
       if (!family) return denied(access);
-      return new Response(await readBotAvatar(), {
+      const filename = BOT_AVATAR_FILES.get(url.searchParams.get("bot") ?? "ronan");
+      if (!filename) return json({ error: "not found" }, 404);
+      return new Response(await readBotAvatar(filename), {
         headers: { "content-type": "image/png", "cache-control": "private, no-store" },
       });
     }
@@ -627,8 +630,8 @@ export async function handleApi(request) {
     }
 
     if (request.method === "POST" && parts[1] === "family-access" && parts.length === 2) {
-      const { code, name } = await readBody(request);
-      const result = await redeemFamilyInvite(access, code, name);
+      const { code, name, guest } = await readBody(request);
+      const result = await redeemFamilyInvite(access, code, name, { guest: guest === true });
       const response = json({ joined: result.joined });
       if (result.session) response.headers.set("set-cookie", result.session);
       return response;

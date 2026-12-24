@@ -20,7 +20,7 @@ Greece House Scout is an editorial lookbook. Property photography, a calm paper 
 | Profile selector | Borderless circle filled by the profile color or photo | Header and property toolbar |
 | Floating navigation | The same glass with backdrop blur | Back, gallery arrows, fullscreen close, map navigation |
 | Quiet action | Transparent text control with a tinted hover surface | Cancel, Close dialog, Connect a Bot, profile selection |
-| Shortlist filter | Neutral glass capsule with count and chevron; quiet menu rows with a selection checkmark | All homes, Saved, Passed |
+| Shortlist filter | Neutral glass capsule with label and chevron. Menu rows show counts and a selection checkmark | All homes, Saved, Passed |
 | Photo surfaces | Edge-to-edge photograph with focus and press feedback | Open photo, thumbnail, floor plan |
 
 Use `ui-button` for interactive controls and select `ui-primary`, `ui-glass` or `ui-quiet` for the role. Add `ui-overlay` to glass floating over photographic or map content. Photo surfaces and text links retain their appropriate geometry. Give icon-only controls accessible names and tooltips.

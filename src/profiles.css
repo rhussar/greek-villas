@@ -158,11 +158,6 @@
   border: 1px solid #ccd6de;
   padding-inline: 18px;
 }
-.profiles input[type=text]:focus {
-  outline: none;
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px #19589112;
-}
 .profiles [role=alert] { color: var(--disliked); margin: 10px 0 0; font-size: 14px; }
 .profiles [role=alert]:empty { display: none; }
 
@@ -198,6 +193,18 @@
 .family-vote .words span { font-weight: 400; white-space: pre-wrap; font-size: 15px; line-height: 1.4; color: var(--muted); }
 
 .profile-access-action { width: 100%; margin-top: 8px; }
+.profiles.family-invitation { width: min(440px, calc(100% - 32px)); }
+.family-invitation::backdrop {
+  background: rgb(11 31 47 / 20%);
+  backdrop-filter: blur(8px);
+}
+.family-invitation form { padding: clamp(22px, 5vw, 30px); }
+.family-invitation h2 { font-size: clamp(29px, 5vw, 34px); }
+@media (min-width: 561px) {
+  .profiles.family-invitation { inset: 0; margin: auto; }
+}
+.family-access form > p:not([role]) { color: var(--muted); font-size: 14px; }
+.family-access button[data-guest] { min-height: 44px; margin-top: 8px; }
 .family-access-label { display: grid; gap: 6px; margin-top: 14px; font-size: 14px; }
 .family-access-label input, .family-access-label select, [data-invite-result] input {
   width: 100%;
@@ -206,16 +213,10 @@
   border-radius: 10px;
   background: white;
   padding: 10px 12px;
-  min-height: 42px;
+  min-height: 44px;
   color: var(--ink);
   font: inherit;
   box-sizing: border-box;
 }
 .family-owner-signin { display: block; margin-top: 16px; text-align: center; color: var(--blue); font-size: 14px; }
 .family-access-control { pointer-events: auto; padding: 10px 14px; border-radius: 99px; font-size: 14px; white-space: nowrap; }
-
-@media (max-width: 710px) {
-  .family-access-label input,
-  .family-access-label select,
-  [data-invite-result] input { font-size: 16px; }
-}

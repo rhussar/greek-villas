@@ -116,10 +116,19 @@ test("public gallery, one-time family invites, private sessions, profile ownersh
     const { data: detail } = await expect("properties?slug=" + slug, undefined, headers, 200);
     assert.ok(!("votes" in detail.property));
   }
-  for (const endpoint of ["feedback", "integration", "bot-settings", "listing-requests", "profiles?photo=missing"]) {
+  for (const endpoint of ["feedback", "integration", "bot-settings", "listing-requests", "profiles?photo=missing", "bot-avatar", "bot-avatar?bot=dad"]) {
     await expect(endpoint, undefined, {}, 401);
     await expect(endpoint, undefined, visitor, 403);
   }
+  for (const [endpoint, size] of [["bot-avatar", 512], ["bot-avatar?bot=dad", 256]]) {
+    const response = await handleApi(new Request(`https://lookbook.test/api/${endpoint}`, { headers: cookieAdmin }));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "image/png");
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    const { width, height } = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+    assert.deepEqual([width, height], [size, size]);
+  }
+  await expect("bot-avatar?bot=unknown", undefined, cookieAdmin, 404);
   await expect("feedback", undefined, key, 403);
   await expect("feedback", undefined, scout, 200);
   await expect("profiles", { name: "Visitor" }, visitor, 403);
@@ -168,6 +177,20 @@ test("public gallery, one-time family invites, private sessions, profile ownersh
   await expect("feedback", undefined, mother2, 401);
   await expect("feedback", undefined, mother, 200);
 
+  await expect("family-access", { guest: true }, {}, 400);
+  const { data: guestInvite } = await expect("family-invites", {}, admin, 201);
+  await expect("family-access", { code: guestInvite.code }, {}, 400);
+  const { response: guestSession } = await expect("family-access", { code: guestInvite.code, guest: true }, {}, 200);
+  const guest = { cookie: guestSession.headers.get("set-cookie").split(";")[0] };
+  const { data: guestList } = await expect("properties?view=gallery", undefined, guest, 200);
+  const guestProfile = guestList.profiles.find(profile => profile.canManage);
+  assert.equal(guestProfile.name, "Guest");
+  await vote("like", guest, guestProfile.id);
+  await vote("dislike", guest, guestProfile.id);
+  const { data: guestFeedback } = await expect("feedback", undefined, admin, 200);
+  assert.equal(guestFeedback.feedback.find(row => row.slug === slug).votes.find(vote => vote.profile.id === guestProfile.id).reaction, "dislike");
+  await expect("family-access", { code: guestInvite.code, guest: true }, {}, 403);
+
   // Explicit limits are transactional; retries do not count again.
   for (let i = 0; i < 5; i++) await expect("profiles", { name: `Extra ${i}` }, mother, 200);
   await expect("profiles", { name: "Over limit" }, mother, 429);
@@ -181,5 +204,5 @@ test("public gallery, one-time family invites, private sessions, profile ownersh
   await expect("listing-requests", { url: "https://example.com/forged" }, { ...mother, "content-type": "text/plain" }, 403);
   delete process.env.GREEK_VILLAS_INGEST_TOKEN;
   await expect("properties", {}, scout, 503);
-  assert.equal((await sql("select count(*) as count from family_invites where redeemed_at is not null"))[0].count.toString(), "2");
+  assert.equal((await sql("select count(*) as count from family_invites where redeemed_at is not null"))[0].count.toString(), "3");
 });

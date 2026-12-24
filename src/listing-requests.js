@@ -7,7 +7,7 @@ export function openListingRequests(opener) {
       <h2 id="listing-dialog-title">Add a listing</h2>
       <p>Paste a property link for a Grok bot to research on its next check.</p>
       <label for="listing-url">Listing link</label>
-      <input id="listing-url" type="url" required maxlength="2000" placeholder="https://…" autofocus />
+      <input id="listing-url" type="url" required maxlength="2000" autocomplete="url" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="https://…" autofocus />
       <p role="status" class="listing-status" aria-live="polite"></p>
       <div class="listing-dialog-actions">
         <button type="button" class="ui-button ui-quiet">Close</button>
