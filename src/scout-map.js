@@ -1,10 +1,14 @@
+import { bindTrackpadPinch } from "./map-gestures.js";
 import { escapeHtml } from "./html.js";
 import L from "leaflet";
+import { addCoastalMap, coastalSource } from "./coastal-tiles.js";
 import "leaflet/dist/leaflet.css";
 import { compactPrice, hasCoordinates, readCoordinates, simplifyRing } from "./geo.js";
 
-const TILES = "https://tile.openstreetmap.de/{z}/{x}/{y}.png";
 const GREECE_CENTER = [37.4, 25.2];
+
+// Start source discovery while the gallery request is still in flight.
+coastalSource();
 
 function priceIcon(property, active) {
   const approx = property.map?.approximate ? " is-approx" : "";
@@ -40,6 +44,16 @@ export function previewHtml(property) {
   `;
 }
 
+const PINCH_STRENGTH = 2;
+const WHEEL_PIXELS = 28;
+
+// Keep Leaflet's two-finger tracking and amplify only the pinch scale.
+class PropertyMap extends L.Map {
+  getScaleZoom(scale, fromZoom) {
+    return super.getScaleZoom(this.pinching ? scale ** PINCH_STRENGTH : scale, fromZoom);
+  }
+}
+
 export function createScoutMap(container, options = {}) {
   const {
     onSelect = () => {},
@@ -47,22 +61,52 @@ export function createScoutMap(container, options = {}) {
     onDrawMode = () => {},
   } = options;
 
-  const map = L.map(container, {
+  const map = new PropertyMap(container, {
     scrollWheelZoom: true,
     zoomControl: false,
-    attributionControl: true,
+    wheelPxPerZoomLevel: WHEEL_PIXELS,
+    wheelDebounceTime: 20,
+    zoomDelta: 1.25,
+    minZoom: 4,
+    maxZoom: 20,
+    fadeAnimation: false,
     zoomSnap: 0.25,
   });
 
-  L.control.zoom({ position: "topright" }).addTo(map);
+  const updateTouches = (event) => {
+    map.pinching = event.touches.length === 2;
+  };
+  const wheelSensitivity = (event) => {
+    map.options.wheelPxPerZoomLevel = event.ctrlKey || event.metaKey
+      ? WHEEL_PIXELS / PINCH_STRENGTH : WHEEL_PIXELS;
+  };
+  L.DomEvent.on(container, "touchstart touchend touchcancel", updateTouches);
+  container.addEventListener("wheel", wheelSensitivity, { capture: true, passive: true });
+  if (!navigator.maxTouchPoints) bindTrackpadPinch(map, PINCH_STRENGTH);
+  map.once("unload", () => {
+    L.DomEvent.off(container, "touchstart touchend touchcancel", updateTouches);
+    container.removeEventListener("wheel", wheelSensitivity, true);
+  });
 
-  L.tileLayer(TILES, {
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    maxZoom: 19,
-  }).addTo(map);
+  const zoom = L.control.zoom({ position: "topright" }).addTo(map);
+  zoom.getContainer().querySelectorAll("a").forEach(link => {
+    link.classList.add("ui-button", "ui-glass", "ui-overlay");
+  });
 
-  map.setView(GREECE_CENTER, 8);
+  // Attach the tile layer only after the initial fit, so we fetch one view.
+  map.once("load", () => {
+    addCoastalMap(map, (frame, occupied) => {
+      for (const pin of container.querySelectorAll(".price-pill")) {
+        occupied.push(pin.getBoundingClientRect());
+      }
+    });
+  });
+
+  // Leaflet spans the whole page, but homes belong in the unobscured area.
+  const sidebar = document.getElementById("map-sidebar");
+  const sidebarWidth = () => matchMedia("(max-width: 860px)").matches ? 0 : sidebar.offsetWidth;
+  let inset = sidebarWidth();
+  const popupPadding = L.point(inset + 12, 84);
 
   const markers = new Map();
   let properties = [];
@@ -92,11 +136,25 @@ export function createScoutMap(container, options = {}) {
         return [point.lat, point.lng];
       }),
     );
-    map.fitBounds(bounds, { padding: [64, 48], maxZoom: 11, animate: false });
+    map.fitBounds(bounds, {
+      paddingTopLeft: [inset + 64, 48], paddingBottomRight: [64, 48],
+      maxZoom: 11, animate: false,
+    });
   }
+
+  function alignSidebar() {
+    const next = sidebarWidth();
+    if (next === inset) return;
+    const offset = (inset - next) / 2;
+    inset = next;
+    popupPadding.x = inset + 12;
+    map.panBy([offset, 0], { animate: false });
+  }
+  map.on("resize", alignSidebar);
 
   function syncLayout({ fit = false } = {}) {
     map.invalidateSize({ animate: false });
+    alignSidebar();
     if (fit) fitToProperties();
   }
 
@@ -129,7 +187,7 @@ export function createScoutMap(container, options = {}) {
         maxWidth: 280,
         minWidth: 240,
         autoPan: true,
-        autoPanPaddingTopLeft: [12, 84],
+        autoPanPaddingTopLeft: popupPadding,
         autoPanPaddingBottomRight: [12, 76],
       });
       marker.on("click", () => {
@@ -280,7 +338,8 @@ export function createScoutMap(container, options = {}) {
     const marker = slug ? markers.get(slug) : null;
     if (pan && property && hasCoordinates(property)) {
       const point = readCoordinates(property);
-      map.panTo([point.lat, point.lng], { animate: false });
+      const center = map.project([point.lat, point.lng]).subtract([inset / 2, 0]);
+      map.panTo(map.unproject(center), { animate: false });
     }
     if (openPreview && marker) marker.openPopup();
     if (!slug) map.closePopup();

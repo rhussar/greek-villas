@@ -31,6 +31,7 @@ let mapBoundary = null;
 let mapSelectedSlug = null;
 let mapDrawMode = false;
 let mapMobileView = "map";
+let sidebarOpen = true;
 let currentProfile;
 let familyRevision = 0;
 let data = { title: "Greece House Scout", properties: [], landmarks: {}, access: {} };
@@ -83,15 +84,24 @@ function navigate(path) {
 }
 
 function header(onMap = false) {
+  const filter = currentFilter();
+  const query = filter.id === "all" ? "" : `?view=${filter.id}`;
   return `
     <header class="site-header">
       <h1><a class="site-title" href="/" data-link>${escapeHtml(data.title)}</a></h1>
       <div class="header-controls">
-        ${!onMap && data.access.family ? `<nav aria-label="Home filters">${filterDropdown()}</nav>
+        <div class="view-switch ui-button ui-glass ui-overlay" role="group" aria-label="Home view">
+          <a class="ui-button ui-icon" href="/${query}" data-link aria-label="List view" title="List view" ${onMap ? "" : 'aria-current="page"'}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>
+          </a>
+          <a class="ui-button ui-icon" href="/map${query}" data-link aria-label="Map view" title="Map view" ${onMap ? 'aria-current="page"' : ""}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg>
+          </a>
+        </div>
+        ${data.access.family ? `<nav aria-label="Home filters">${filterDropdown()}</nav>
         <button class="add-listing-btn ui-button ui-glass" type="button" data-add-listing aria-label="Add listing" title="Add listing">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>` : ""}
-        <a class="view-switch ui-button ui-glass ui-overlay" data-link href="${onMap ? "/" : "/map"}">${onMap ? "Shortlist" : "Map"}</a>
         ${familyControl()}
       </div>
     </header>
@@ -432,18 +442,10 @@ function renderIndex() {
   app.querySelectorAll("[data-home]").forEach(bindGallery);
 }
 
-function mappedCountLabel(visible, total, unmapped) {
-  if (mapBoundary) {
-    return `${visible.length} ${visible.length === 1 ? "home" : "homes"} in this area`;
-  }
-  if (unmapped) {
-    return `${total} ${total === 1 ? "home" : "homes"} · ${unmapped} without a map pin`;
-  }
-  return `${total} ${total === 1 ? "home" : "homes"}`;
-}
-
 function visibleMapProperties() {
+  const filter = currentFilter();
   return data.properties.filter((property) => {
+    if (!filter.matches(property.slug)) return false;
     if (!mapBoundary) return true;
     const point = readCoordinates(property);
     if (!point) return false;
@@ -484,11 +486,8 @@ function mapListItem(property) {
 
 function renderMapList() {
   const list = document.querySelector("[data-map-list]");
-  const count = document.querySelector("[data-map-count]");
-  if (!list || !count) return;
+  if (!list) return;
   const visible = visibleMapProperties();
-  const unmapped = data.properties.filter((property) => !hasCoordinates(property)).length;
-  count.textContent = mappedCountLabel(visible, data.properties.length, unmapped);
   document.querySelectorAll("[data-clear-boundary]").forEach((button) => {
     button.hidden = !mapBoundary;
   });
@@ -500,6 +499,12 @@ function renderMapList() {
 }
 
 function syncMapChrome() {
+  const toggle = app.querySelector("[data-sidebar-toggle]");
+  if (toggle) {
+    toggle.title = sidebarOpen ? "Hide sidebar" : "Show sidebar";
+    toggle.setAttribute("aria-label", toggle.title);
+    toggle.setAttribute("aria-expanded", String(sidebarOpen));
+  }
   const draw = document.querySelector("[data-draw-boundary]");
   const hint = document.querySelector("[data-draw-hint]");
   const page = document.querySelector(".map-page");
@@ -511,6 +516,7 @@ function syncMapChrome() {
   if (hint) hint.hidden = !mapDrawMode;
   if (page) {
     page.dataset.mobileView = mapMobileView;
+    page.classList.toggle("sidebar-closed", !sidebarOpen);
   }
   document.querySelectorAll("[data-map-view]").forEach((button) => {
     const active = button.dataset.mapView === mapMobileView;
@@ -550,6 +556,10 @@ function applyMapBoundary(ring) {
   syncMapChrome();
 }
 
+function loadScoutMap() {
+  return import("./scout-map.js");
+}
+
 async function renderMapPage() {
   document.title = `Map · ${data.title}`;
   document.body.classList.remove("is-detail");
@@ -558,17 +568,22 @@ async function renderMapPage() {
   app.innerHTML = `
     ${header(true)}
     <main class="map-page">
-      <aside class="map-list-panel">
+      <aside class="map-list-panel" id="map-sidebar" aria-label="Homes">
         <div class="map-list-toolbar">
-          <p class="map-count" data-map-count></p>
+          <button class="sidebar-toggle ui-button ui-icon ui-glass ui-overlay" type="button" data-sidebar-toggle aria-controls="map-sidebar">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="2.5" y="4" width="19" height="16" rx="2.5"/>
+              <path d="M9 4v16"/>
+            </svg>
+          </button>
           <button class="map-text-btn" type="button" data-clear-boundary hidden>Clear boundary</button>
         </div>
         <div class="map-list" data-map-list></div>
       </aside>
       <section class="map-stage" aria-label="Property map">
         <div class="map-stage-tools">
-          <button class="map-tool-btn" type="button" data-draw-boundary aria-pressed="false">Draw</button>
-          <button class="map-tool-btn" type="button" data-clear-boundary hidden>Reset</button>
+          <button class="map-tool-btn ui-button ui-glass ui-overlay" type="button" data-draw-boundary aria-pressed="false">Draw</button>
+          <button class="map-tool-btn ui-button ui-glass ui-overlay" type="button" data-clear-boundary hidden>Reset</button>
           <p class="map-draw-hint" data-draw-hint hidden>Drag around an area, then release to filter.</p>
         </div>
         <div id="scout-map"></div>
@@ -583,7 +598,7 @@ async function renderMapPage() {
   syncMapChrome();
 
   const mapEl = document.getElementById("scout-map");
-  const { createScoutMap } = await import("./scout-map.js");
+  const { createScoutMap } = await loadScoutMap();
   if (!mapEl.isConnected) return;
   scoutMap = createScoutMap(mapEl, {
     onSelect: (slug) => selectMapProperty(slug, { source: "map" }),
@@ -704,7 +719,7 @@ function bindPropertyMap(mapEl, property) {
 }
 
 function renderProperty(property) {
-  const backLabel = history.state?.shortlist === "/map" ? "Back to map" : "Back to shortlist";
+  const backLabel = history.state?.shortlist?.startsWith("/map") ? "Back to map" : "Back to shortlist";
   const contact = listingContact(property);
   document.title = `${property.title} · ${data.title}`;
   document.body.classList.add("is-detail");
@@ -851,7 +866,7 @@ async function applyReaction(slug, tapped) {
     const nav = app.querySelector(".site-header nav");
     if (nav) {
       if (!currentFilter().matches(slug)) {
-        renderIndex();
+        render();
         app.querySelector("[data-filter-homes]")?.focus({ preventScroll: true });
       } else {
         nav.innerHTML = filterDropdown();
@@ -902,7 +917,7 @@ function render() {
 bindCurrencyPrices();
 
 bindHomeFilter(id => {
-  if (id !== currentFilter().id) navigate(id === "all" ? "/" : `/?view=${encodeURIComponent(id)}`);
+  if (id !== currentFilter().id) navigate(id === "all" ? location.pathname : `${location.pathname}?view=${encodeURIComponent(id)}`);
 });
 
 document.addEventListener("click", (event) => {
@@ -938,6 +953,13 @@ document.addEventListener("click", (event) => {
   const settings = event.target.closest("[data-bot-settings]");
   if (settings) {
     openBotSettings(settings);
+    return;
+  }
+
+  if (event.target.closest("[data-sidebar-toggle]")) {
+    sidebarOpen = !sidebarOpen;
+    syncMapChrome();
+    scoutMap?.invalidate();
     return;
   }
 
@@ -978,6 +1000,7 @@ document.addEventListener("click", (event) => {
   const url = new URL(link.href, window.location.origin);
   if (url.origin !== window.location.origin) return;
   event.preventDefault();
+  if (link.getAttribute("aria-current") === "page") return;
   if (link.classList.contains("detail-back") && history.state?.shortlist != null) {
     history.back();
     return;
@@ -1035,7 +1058,7 @@ async function refreshFamily() {
       syncVote(slug);
     }
     const nav = app.querySelector(".site-header nav");
-    if (nav && listChanged) renderIndex();
+    if (nav && listChanged) render();
     else if (nav && countsChanged) nav.innerHTML = filterDropdown();
   } catch {
     // Keep the last successful response while offline.
@@ -1043,6 +1066,10 @@ async function refreshFamily() {
 }
 
 async function boot() {
+  // Start the map dependencies alongside the gallery on direct map visits.
+  if (location.pathname === "/map") {
+    loadScoutMap().catch(() => {}); // renderMapPage handles load failures.
+  }
   try {
     const response = await fetch("/api/properties?view=gallery");
     if (!response.ok) throw new Error("load failed");

@@ -131,6 +131,7 @@
 .profiles [role=alert]:empty { display: none; }
 
 .family-votes:empty { display: none; }
+.home-meta .family-votes:not(:empty) { margin-top: 16px; }
 .detail-meta .family-votes:not(:empty) { grid-column: 1 / -1; margin: 0; }
 .family-votes:not(:empty) {
   display: flex;
@@ -186,7 +187,6 @@
 .family-access-control { pointer-events: auto; padding: 10px 14px; border-radius: 99px; font-size: 14px; white-space: nowrap; }
 
 @media (max-width: 710px) {
-  .home-meta .family-votes:not(:empty) { margin-top: 16px; }
   .family-access-label input,
   .family-access-label select,
   [data-invite-result] input { font-size: 16px; }

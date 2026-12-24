@@ -1,6 +1,7 @@
+import { bindTrackpadPinch } from "./map-gestures.js";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { addCoastalTiles } from "./coastal-tiles.js";
+import { addCoastalMap } from "./coastal-tiles.js";
 import { landmarkIcon } from "./map-legend.js";
 
 const homeIcon = `<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor"
@@ -38,17 +39,11 @@ function landmark(map, place) {
 }
 
 // Keep the real coordinates. Give the home and nearer landmarks first choice of space.
-function arrangeLabels(map, home, places, towns, nameLayer) {
-  const frame = map.getContainer().getBoundingClientRect();
+function arrangeLandmarks(home, places, frame, occupied, fits) {
   const badge = home.getElement().firstChild;
   const pin = home.getElement().getBoundingClientRect();
   badge.classList.toggle("label-left", pin.x + badge.offsetWidth - 17 > frame.right - 12);
-  const occupied = [badge.getBoundingClientRect(),
-    ...Array.from(map.getContainer().querySelectorAll(".leaflet-control"), el => el.getBoundingClientRect())];
-  const fits = (box, gap, self) => box.left >= frame.left + 5 && box.right <= frame.right - 5 &&
-    box.top >= frame.top + 5 && box.bottom <= frame.bottom - 20 &&
-    !occupied.some(r => r !== self && box.left < r.right + gap && box.right > r.left - gap &&
-      box.top < r.bottom + gap && box.bottom > r.top - gap);
+  occupied.push(badge.getBoundingClientRect());
   const visible = [];
   for (const place of places) {
     const marker = place.marker.getElement();
@@ -74,25 +69,6 @@ function arrangeLabels(map, home, places, towns, nameLayer) {
     }
     label.hidden = !placed;
   }
-
-  // Lay out town names across tile edges, giving the home's landmarks priority.
-  const candidates = document.createDocumentFragment();
-  const bounds = map.getBounds();
-  for (const { name, kind, latLng } of towns) {
-    if (!bounds.contains(latLng)) continue;
-    const label = L.DomUtil.create("span", "map-town " + kind, candidates);
-    label.textContent = name;
-    L.DomUtil.setPosition(label, map.latLngToLayerPoint(latLng));
-  }
-  nameLayer.replaceChildren(candidates);
-  const rejected = [];
-  for (const label of nameLayer.children) {
-    const box = label.getBoundingClientRect();
-    // Give small hamlet labels extra clearance around the landmarks.
-    if (fits(box, label.classList.contains("hamlet") ? 44 : 14)) occupied.push(box);
-    else rejected.push(label);
-  }
-  for (const label of rejected) label.remove();
 }
 
 export function renderMap(container, property, landmarks) {
@@ -111,7 +87,6 @@ export function renderMap(container, property, landmarks) {
   };
   container.addEventListener("wheel", filterWheel, { capture: true, passive: true });
   map.once("unload", () => container.removeEventListener("wheel", filterWheel, true));
-  map.attributionControl.setPrefix(false);
   container.setAttribute("aria-label", `Map of ${property.area}, ${property.island}`);
   const { lat, lng, approximate, approxRadiusM } = property.map;
   const origin = L.latLng(lat, lng);
@@ -137,35 +112,7 @@ export function renderMap(container, property, landmarks) {
     padding: [approximate ? 44 : Math.min(90, map.getSize().x * 0.24), 76], maxZoom: 14.5, animate: false,
   });
   reset();
-  // WebKit desktop trackpads emit GestureEvents instead of wheel events.
-  if (!touchDevice) {
-    let initialZoom;
-    let anchor;
-    const start = (event) => {
-      event.preventDefault();
-      initialZoom = map.getZoom();
-      anchor = Number.isFinite(event.clientX) && Number.isFinite(event.clientY)
-        ? map.mouseEventToContainerPoint(event)
-        : map.getSize().divideBy(2);
-    };
-    const change = (event) => {
-      if (initialZoom === undefined || !Number.isFinite(event.scale) || event.scale <= 0) return;
-      event.preventDefault();
-      map.setZoomAround(anchor, map.getScaleZoom(event.scale ** 1.5, initialZoom), { animate: false });
-    };
-    const end = (event) => {
-      event.preventDefault();
-      initialZoom = undefined;
-    };
-    container.addEventListener("gesturestart", start, { passive: false });
-    container.addEventListener("gesturechange", change, { passive: false });
-    container.addEventListener("gestureend", end, { passive: false });
-    map.once("unload", () => {
-      container.removeEventListener("gesturestart", start);
-      container.removeEventListener("gesturechange", change);
-      container.removeEventListener("gestureend", end);
-    });
-  }
+  if (!touchDevice) bindTrackpadPinch(map, 1.5);
   const home = L.marker(origin, {
     icon: homeMarker(property, approximate ? `${area} area` : area),
     zIndexOffset: 1000, interactive: false, keyboard: false,
@@ -189,17 +136,11 @@ export function renderMap(container, property, landmarks) {
     return button;
   };
   recenter.addTo(map);
-  const nameLayer = L.DomUtil.create("div", "map-towns leaflet-zoom-hide", map.getPane("overlayPane"));
   const named = new Set([property.area, area, ...nearby.map(place => place.shortName || place.name)]);
-  let towns = [];
-  const refresh = () => arrangeLabels(map, home, places, towns, nameLayer);
-  addCoastalTiles(map, names => {
-    towns = names.filter(place => !named.has(place.name)).sort((a, b) => a.rank - b.rank);
-    refresh();
-  });
-  map.on("moveend", refresh);
+  addCoastalMap(map, (frame, occupied, fits) => {
+    arrangeLandmarks(home, places, frame, occupied, fits);
+  }, named);
   map.on("resize", reset);
-  refresh();
   if (location.hash === "#map") {
     requestAnimationFrame(() => container.scrollIntoView({ block: "center" }));
   }

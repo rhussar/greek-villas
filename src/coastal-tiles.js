@@ -92,7 +92,67 @@ function towns(layer, x, y, z) {
   return result;
 }
 
-export async function addCoastalTiles(map, updateNames) {
+function arrangeTownNames(map, towns, nameLayer, occupied, fits) {
+  // Lay out town names across tile edges, giving the home's landmarks priority.
+  const candidates = document.createDocumentFragment();
+  const bounds = map.getBounds();
+  for (const { name, kind, latLng } of towns) {
+    if (!bounds.contains(latLng)) continue;
+    const label = L.DomUtil.create("span", "map-town " + kind, candidates);
+    label.textContent = name;
+    L.DomUtil.setPosition(label, map.latLngToLayerPoint(latLng));
+  }
+  nameLayer.replaceChildren(candidates);
+  const rejected = [];
+  for (const label of nameLayer.children) {
+    const box = label.getBoundingClientRect();
+    // Give small hamlet labels extra clearance around the landmarks.
+    if (fits(box, label.classList.contains("hamlet") ? 44 : 14)) occupied.push(box);
+    else rejected.push(label);
+  }
+  for (const label of rejected) label.remove();
+}
+
+export function addCoastalMap(map, placeMarkers, named = new Set()) {
+  map.attributionControl.setPrefix(false);
+  const nameLayer = L.DomUtil.create("div", "map-towns leaflet-zoom-hide", map.getPane("overlayPane"));
+  let towns = [];
+  const refresh = () => {
+    const frame = map.getContainer().getBoundingClientRect();
+    const occupied = Array.from(map.getContainer().querySelectorAll(".leaflet-control"), el => el.getBoundingClientRect());
+    const fits = (box, gap, self) => box.left >= frame.left + 5 && box.right <= frame.right - 5 &&
+      box.top >= frame.top + 5 && box.bottom <= frame.bottom - 20 &&
+      !occupied.some(r => r !== self && box.left < r.right + gap && box.right > r.left - gap &&
+        box.top < r.bottom + gap && box.bottom > r.top - gap);
+    placeMarkers(frame, occupied, fits);
+    arrangeTownNames(map, towns, nameLayer, occupied, fits);
+  };
+  addCoastalTiles(map, names => {
+    towns = names.filter(place => !named.has(place.name)).sort((a, b) => a.rank - b.rank);
+    refresh();
+  });
+  map.on("moveend", refresh);
+  refresh();
+}
+
+// Both map views use the same versioned tile URLs for this session.
+let source;
+async function loadSource() {
+  const response = await fetch("https://tiles.openfreemap.org/planet");
+  const { tiles, maxzoom } = await response.json();
+  if (!tiles?.[0]) throw new Error("Map source unavailable");
+  return { tiles, maxzoom };
+}
+
+export function coastalSource() {
+  source ??= loadSource().catch(() => {
+    source = null;
+    return null;
+  });
+  return source;
+}
+
+async function addCoastalTiles(map, updateNames) {
   let removed = false;
   map.once("unload", () => { removed = true; });
   const fallback = () => {
@@ -104,12 +164,12 @@ export async function addCoastalTiles(map, updateNames) {
   };
 
   try {
-    const response = await fetch("https://tiles.openfreemap.org/planet");
-    const { tiles, maxzoom } = await response.json();
-    if (!tiles?.[0]) throw new Error("Map source unavailable");
+    const metadata = await coastalSource();
+    if (!metadata) return fallback();
+    const { tiles, maxzoom } = metadata;
     if (removed) return;
     // OpenFreeMap uses 512px tiles, one zoom below Leaflet’s 256px grid.
-    const layer = L.gridLayer({ tileSize, maxNativeZoom: maxzoom + 1, maxZoom: map.getMaxZoom(), attribution });
+    const layer = L.gridLayer({ tileSize, updateWhenIdle: true, updateWhenZooming: false, maxNativeZoom: maxzoom + 1, maxZoom: map.getMaxZoom(), attribution });
     const labels = new Map();
     layer.on("tileunload", ({ tile }) => labels.delete(tile));
     layer.on("load", () => {
@@ -124,9 +184,9 @@ export async function addCoastalTiles(map, updateNames) {
         if (!response.ok) throw new Error("Map tile unavailable");
         return response.arrayBuffer();
       }).then(buffer => {
-        if (removed || !map.hasLayer(layer)) return;
+        if (removed || !canvas.isConnected || !map.hasLayer(layer)) return;
         const places = drawTile(canvas, buffer, z);
-        if (canvas.isConnected) labels.set(canvas, { z, names: towns(places, x, y, z) });
+        labels.set(canvas, { z, names: towns(places, x, y, z) });
         done(null, canvas);
       }).catch(error => {
         if (!removed && map.hasLayer(layer)) done(error, canvas);
