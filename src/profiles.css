@@ -95,8 +95,9 @@
   border-radius: 8px;
   font-size: 14px;
 }
-.profile-actions .profile-add { color: var(--blue); }
-.profile-actions .profile-add svg { width: 16px; height: 16px; }
+.profile-actions :is(.profile-add, [data-add-listing]) { color: var(--blue); }
+.profile-actions svg { width: 16px; height: 16px; }
+.profile-actions [data-add-listing] { flex-basis: 100%; justify-content: flex-start; }
 .profile-actions [data-family-signout] { margin-inline-start: auto; color: var(--muted); }
 .profiles button[type=submit] {
   width: 100%;

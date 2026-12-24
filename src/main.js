@@ -7,7 +7,6 @@ import { photoCaptionHtml, photoCaptionText } from "./photo-captions.js";
 import { mapLegendHtml } from "./map-legend.js";
 import { BLUEPRINT_SIZES, GALLERY_SIZES, PREVIEW_SIZES, photoSrcset, responsivePhotoAttrs } from "./photo-sizes.js";
 import { listingContact } from "./data/agency-contacts.js";
-import { openListingRequests } from "./listing-requests.js";
 import { openBotSettings } from "./bot-settings.js";
 import { bindCurrencyPrices, currencyPriceHtml } from "./currency-price.js";
 import { bindHomeFilter, filterMenuHtml } from "./filter-dropdown.js";
@@ -100,10 +99,7 @@ function header(onMap = false) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg>
           </a>
         </div>
-        ${data.access.family ? `<nav aria-label="Home filters">${filterDropdown()}</nav>
-        <button class="add-listing-btn ui-button ui-glass" type="button" data-add-listing aria-label="Add listing" title="Add listing">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        </button>` : ""}
+        ${data.access.family ? `<nav aria-label="Home filters">${filterDropdown()}</nav>` : ""}
         ${familyControl()}
       </div>
     </header>
@@ -267,38 +263,10 @@ function openComment(button) {
   dialog.showModal();
 }
 
-function nearbyPlace(result, key) {
-  return result?.nearby?.[key] || null;
-}
-
-function nearbyCardHtml(property) {
-  const result = nearbyBySlug.get(property.slug);
-  if (!result) return `<p class="nearby-card" data-nearby-card="${escapeHtml(property.slug)}"></p>`;
-  if (result.status === "no-coordinates") {
-    return `<p class="nearby-card" data-nearby-card="${escapeHtml(property.slug)}">Nearby distances need a map pin.</p>`;
-  }
-  const kite = nearbyPlace(result, "kiteBeach");
-  const beach = nearbyPlace(result, "beach");
-  if (!kite && !beach) {
-    return `<p class="nearby-card" data-nearby-card="${escapeHtml(property.slug)}"></p>`;
-  }
-  const bits = [];
-  if (kite?.distanceLabel) bits.push(`Kite ${kite.distanceLabel}`);
-  if (beach?.distanceLabel) bits.push(`Beach ${beach.distanceLabel}`);
-  return `<p class="nearby-card" data-nearby-card="${escapeHtml(property.slug)}">${escapeHtml(bits.join(" · "))}</p>`;
-}
-
-function paintNearby(slug) {
-  const property = propertyBySlug(slug);
-  if (!property) return;
-  const card = document.querySelector(`[data-nearby-card="${slug}"]`);
-  if (card) card.outerHTML = nearbyCardHtml(property);
-}
-
 async function loadNearby(slug, { refresh = false } = {}) {
-  if (!refresh && nearbyBySlug.has(slug) && nearbyBySlug.get(slug)?.status === "ok") {
-    paintNearby(slug);
-    return nearbyBySlug.get(slug);
+  const cached = nearbyBySlug.get(slug);
+  if (!refresh && cached?.status === "ok") {
+    return cached;
   }
   if (nearbyInflight.has(slug)) return nearbyInflight.get(slug);
   const task = (async () => {
@@ -310,11 +278,9 @@ async function loadNearby(slug, { refresh = false } = {}) {
     } catch {
       nearbyBySlug.set(slug, {
         status: "unavailable",
-        nearby: nearbyBySlug.get(slug)?.nearby || null,
-        message: "Nearby places could not be loaded right now.",
+        nearby: cached?.nearby || null,
       });
     }
-    paintNearby(slug);
     return nearbyBySlug.get(slug);
   })().finally(() => {
     nearbyInflight.delete(slug);
@@ -480,7 +446,6 @@ function homeCard(property, index) {
           ${voteButtons(slug, "index-action")}
         </div>
         ${propertyPriceAndSpecs(property)}
-        ${nearbyCardHtml(property)}
         ${viewNote ? `<p class="home-view">${escapeHtml(viewNote)}</p>` : ""}
         ${note ? `<p class="note">${escapeHtml(note)}</p>` : ""}
         ${familyVotes(property)}
@@ -499,9 +464,6 @@ function renderIndex() {
     <main class="home-list">${homes.map(homeCard).join("") || `<p class="empty">${empty}</p>`}</main>
     ${footer()}`;
   app.querySelectorAll("[data-home]").forEach(bindGallery);
-  void (async () => {
-    for (const property of homes) await loadNearby(property.slug);
-  })();
 }
 
 function visibleMapProperties() {
@@ -992,17 +954,15 @@ document.addEventListener("click", (event) => {
     openFamilyAccess(data.access);
     return;
   }
-  const addListing = event.target.closest("[data-add-listing]");
-  if (addListing) {
-    openListingRequests(addListing);
-    return;
-  }
   const profileControl = event.target.closest(".profile-button");
   if (profileControl) {
     profileControl.disabled = true;
     refreshFamily().finally(() => {
       profileControl.disabled = false;
-      if (!app.querySelector("dialog.profiles")) openProfiles(data.profiles, currentProfile, switchProfile, data.access);
+      const opener = app.querySelector(".profile-button");
+      if (opener && !app.querySelector("dialog.profiles")) {
+        openProfiles(data.profiles, currentProfile, switchProfile, data.access, opener);
+      }
     });
     return;
   }

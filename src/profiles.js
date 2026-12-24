@@ -1,4 +1,5 @@
 import { escapeHtml } from "./html.js";
+import { openListingRequests } from "./listing-requests.js";
 import "./profiles.css";
 
 const KEY = "greece-house-scout:profile";
@@ -58,7 +59,7 @@ async function photoThumbnail(file) {
   }
 }
 
-export function openProfiles(profiles, current, onSelect, access) {
+export function openProfiles(profiles, current, onSelect, access, opener) {
   const dialog = document.createElement("dialog");
   dialog.className = "profiles";
   dialog.setAttribute("aria-labelledby", "profiles-title");
@@ -85,6 +86,7 @@ export function openProfiles(profiles, current, onSelect, access) {
         : `<div class="profile-readonly">${avatar(p)}<span>${escapeHtml(p.name)}</span></div>`}
       </div>`).join("")}
       <div class="profile-actions">
+        <button class="ui-button ui-quiet" type="button" data-add-listing aria-haspopup="dialog">${add} Add listing</button>
         <button class="profile-add ui-button ui-quiet" type="button">${add} Add profile</button>
         ${access.admin ? '<button class="ui-button ui-quiet" type="button" data-invite>Invite family</button>' : ""}
         ${access.familySession ? '<button class="ui-button ui-quiet" type="button" data-family-signout>Sign out</button>' : ""}
@@ -92,6 +94,10 @@ export function openProfiles(profiles, current, onSelect, access) {
     </section>`;
     dialog.querySelectorAll("[data-choose]").forEach(b => b.onclick = () => choose(profiles[b.dataset.choose]));
     dialog.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editor(profiles[b.dataset.edit]));
+    dialog.querySelector("[data-add-listing]").onclick = () => {
+      dialog.close();
+      openListingRequests(opener);
+    };
     dialog.querySelector(".profile-add").onclick = () => editor();
     dialog.querySelector("[data-invite]")?.addEventListener("click", inviteEditor);
     dialog.querySelector("[data-family-signout]")?.addEventListener("click", async event => {

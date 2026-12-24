@@ -124,24 +124,13 @@ button {
   justify-content: flex-start;
 }
 
-.view-switch svg,
-.add-listing-btn svg {
+.view-switch svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-
-.add-listing-btn {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex: none;
-}
-
-.add-listing-btn svg { width: 23px; height: 23px; }
 
 .asking-price > .availability-label {
   color: var(--blue);
@@ -690,16 +679,6 @@ button {
   font-size: 15px;
   font-weight: 400;
   line-height: 1.55;
-}
-
-.nearby-card {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.nearby-card:empty {
-  display: none;
 }
 
 .blueprint-empty {
@@ -1502,7 +1481,6 @@ button {
 
 .connect-bot { color: var(--muted); }
 .realtor-call,
-.add-listing-btn,
 .comment-btn.has-comment {
   color: var(--blue);
 }
