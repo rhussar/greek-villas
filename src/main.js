@@ -35,6 +35,15 @@ let sidebarOpen = true;
 let currentProfile;
 let familyRevision = 0;
 let data = { title: "Greece House Scout", properties: [], landmarks: {}, access: {} };
+const nearbyBySlug = new Map();
+const nearbyInflight = new Map();
+
+const NEARBY_ROWS = [
+  ["Kite beach", "kiteBeach"],
+  ["Taverna", "taverna"],
+  ["Bakery", "bakery"],
+  ["Beach", "beach"],
+];
 
 const FACT_ROWS = [
   ["Wind Spot", "windSpot"],
@@ -265,6 +274,119 @@ function openComment(button) {
   dialog.showModal();
 }
 
+function nearbyPlace(result, key) {
+  return result?.nearby?.[key] || null;
+}
+
+function nearbyCardHtml(property) {
+  const result = nearbyBySlug.get(property.slug);
+  if (!result) return `<p class="nearby-card" data-nearby-card="${escapeHtml(property.slug)}"></p>`;
+  if (result.status === "no-coordinates") {
+    return `<p class="nearby-card" data-nearby-card="${escapeHtml(property.slug)}">Nearby distances need a map pin.</p>`;
+  }
+  const kite = nearbyPlace(result, "kiteBeach");
+  const beach = nearbyPlace(result, "beach");
+  if (!kite && !beach) {
+    return `<p class="nearby-card" data-nearby-card="${escapeHtml(property.slug)}"></p>`;
+  }
+  const bits = [];
+  if (kite?.distanceLabel) bits.push(`Kite ${kite.distanceLabel}`);
+  if (beach?.distanceLabel) bits.push(`Beach ${beach.distanceLabel}`);
+  return `<p class="nearby-card" data-nearby-card="${escapeHtml(property.slug)}">${escapeHtml(bits.join(" · "))}</p>`;
+}
+
+function nearbySectionHtml(property) {
+  const result = nearbyBySlug.get(property.slug);
+  if (!result) {
+    return `
+      <section class="nearby" data-nearby="${escapeHtml(property.slug)}">
+        <h2 class="section-heading">Nearby</h2>
+        <p class="nearby-status">Looking up the closest kite beach, taverna, bakery, and beach…</p>
+      </section>
+    `;
+  }
+  if (result.status === "no-coordinates") {
+    return `
+      <section class="nearby" data-nearby="${escapeHtml(property.slug)}">
+        <h2 class="section-heading">Nearby</h2>
+        <p class="nearby-status">${escapeHtml(result.message || "This home has no map pin yet, so nearby distances cannot be measured.")}</p>
+      </section>
+    `;
+  }
+
+  const rows = NEARBY_ROWS.map(([label, key]) => {
+    const place = nearbyPlace(result, key);
+    if (!place) {
+      return `
+        <div class="nearby-item">
+          <dt>${escapeHtml(label)}</dt>
+          <dd class="nearby-missing">Unavailable right now</dd>
+        </div>
+      `;
+    }
+    return `
+      <div class="nearby-item">
+        <dt>${escapeHtml(label)}</dt>
+        <dd>
+          <a class="nearby-link" href="${escapeHtml(place.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(place.name)} ↗</a>
+          <span class="nearby-km">${escapeHtml(place.distanceLabel || "")}</span>
+        </dd>
+      </div>
+    `;
+  }).join("");
+
+  const retry =
+    result.status === "ok"
+      ? ""
+      : `<button class="nearby-retry" type="button" data-nearby-retry="${escapeHtml(property.slug)}">Try again</button>`;
+
+  return `
+    <section class="nearby" data-nearby="${escapeHtml(property.slug)}">
+      <h2 class="section-heading">Nearby</h2>
+      ${result.message ? `<p class="nearby-status">${escapeHtml(result.message)}</p>` : ""}
+      <dl class="nearby-list">${rows}</dl>
+      ${retry}
+    </section>
+  `;
+}
+
+function paintNearby(slug) {
+  const property = propertyBySlug(slug);
+  if (!property) return;
+  const section = document.querySelector(`[data-nearby="${slug}"]`);
+  if (section) section.outerHTML = nearbySectionHtml(property);
+  const card = document.querySelector(`[data-nearby-card="${slug}"]`);
+  if (card) card.outerHTML = nearbyCardHtml(property);
+}
+
+async function loadNearby(slug, { refresh = false } = {}) {
+  if (!refresh && nearbyBySlug.has(slug) && nearbyBySlug.get(slug)?.status === "ok") {
+    paintNearby(slug);
+    return nearbyBySlug.get(slug);
+  }
+  if (nearbyInflight.has(slug)) return nearbyInflight.get(slug);
+  const task = (async () => {
+    try {
+      const response = await fetch(`/api/properties/${encodeURIComponent(slug)}/nearby${refresh ? "?refresh=1" : ""}`);
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "nearby failed");
+      nearbyBySlug.set(slug, payload);
+    } catch {
+      nearbyBySlug.set(slug, {
+        status: "unavailable",
+        nearby: nearbyBySlug.get(slug)?.nearby || null,
+        message: "Nearby places could not be loaded right now.",
+      });
+    }
+    paintNearby(slug);
+    return nearbyBySlug.get(slug);
+  })().finally(() => {
+    nearbyInflight.delete(slug);
+  });
+  nearbyInflight.set(slug, task);
+  return task;
+}
+
 function photoFigure(photo, index, extraClass = "") {
   return `
     <figure class="photo-figure ${extraClass}">
@@ -422,6 +544,7 @@ function homeCard(property, index) {
           ${voteButtons(slug, "index-action")}
         </div>
         ${propertyPriceAndSpecs(property)}
+        ${nearbyCardHtml(property)}
         ${viewNote ? `<p class="home-view">${escapeHtml(viewNote)}</p>` : ""}
         ${note ? `<p class="note">${escapeHtml(note)}</p>` : ""}
         ${familyVotes(property)}
@@ -440,6 +563,9 @@ function renderIndex() {
     <main class="home-list">${homes.map(homeCard).join("") || `<p class="empty">${empty}</p>`}</main>
     ${footer()}`;
   app.querySelectorAll("[data-home]").forEach(bindGallery);
+  void (async () => {
+    for (const property of homes) await loadNearby(property.slug);
+  })();
 }
 
 function visibleMapProperties() {
@@ -798,6 +924,7 @@ function renderProperty(property) {
         <h2 class="section-heading">How it fits</h2>
         <dl class="fact-list">${facts}</dl>
       </section>` : ""}
+      ${nearbySectionHtml(property)}
       ${blueprintsSection(property)}
       ${hasCoordinates(property) ? `<section class="map-section">
         <div class="map-wrap">
@@ -824,6 +951,7 @@ function renderProperty(property) {
       lightbox.open(property.blueprints, Number(button.dataset.blueprint));
     });
   });
+  loadNearby(property.slug).catch(() => {});
 }
 
 function renderMissing() {
@@ -953,6 +1081,12 @@ document.addEventListener("click", (event) => {
   const settings = event.target.closest("[data-bot-settings]");
   if (settings) {
     openBotSettings(settings);
+    return;
+  }
+
+  const nearbyRetry = event.target.closest("[data-nearby-retry]");
+  if (nearbyRetry) {
+    void loadNearby(nearbyRetry.dataset.nearbyRetry, { refresh: true });
     return;
   }
 

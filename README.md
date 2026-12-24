@@ -21,6 +21,8 @@ Use `POST /api/media` with an image URL or base64 image data to store photograph
 
 The submission result includes `status` (`created`, `updated`, or `already_added`), the saved slug and its property URL. An existing listing keeps its original slug and the family's votes. Use that slug to refresh it. A conflict returns HTTP 409 with a code and, when applicable, the existing property slug. Resolve possible duplicates before submitting.
 
+House pages show straight-line distances from the map pin to a kite beach, taverna, bakery, and beach. Read `GET /api/properties/:slug/nearby` for those distances. An ingest payload can include verified `nearby` overrides.
+
 ## Family access
 
 Anyone can browse the published gallery. Family members can view and edit their own profiles and votes, and see shared family feedback. The administrator can create one-time invitation links in the profile menu and text them to family members. Links expire after 72 hours. Recipients can join with their name in any browser. A fresh invitation attached to an existing profile restores the same account on another device.

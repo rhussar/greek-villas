@@ -9,6 +9,7 @@ import { addListingRequest, fulfillListingRequest, listingKey, listingRequestFor
 import { BOT_SETTINGS_INSTRUCTIONS, getBotSettings, saveBotSettings } from "./bot-settings.js";
 import { getEurUsdRate } from "./exchange-rate.js";
 import { priceLabel, specLine } from "./format.js";
+import { getNearby, normalizeNearbyOverride } from "./nearby.js";
 
 const MAX_BODY_BYTES = 4_000_000;
 const MAX_PHOTOS = 40;
@@ -407,6 +408,10 @@ async function upsertProperty(body, identity, stage) {
       agentContact: normalizeAgentContact(body.agentContact ?? previous.agentContact),
       overview,
       researchedBy: previous.researchedBy || normalizeResearchedBy(body.researchedBy, identity),
+      nearbyOverride:
+        body.nearby === undefined && body.nearbyOverride === undefined
+          ? previous.nearbyOverride ?? null
+          : normalizeNearbyOverride(body.nearby === undefined ? body.nearbyOverride : body.nearby),
     };
 
     if (!current.previous) {
@@ -491,6 +496,7 @@ function integrationPayload(request, botSettings) {
     endpoints: {
       list: "GET /api/properties",
       property: "GET /api/properties?slug=<slug>",
+      nearby: "GET /api/properties/:slug/nearby",
       upsert: "POST /api/properties",
       uploadMedia: "POST /api/media",
       reaction: "POST /api/reactions (family accounts only, own profiles)",
@@ -521,6 +527,7 @@ function integrationPayload(request, botSettings) {
       blueprints: "optional array of floor-plan images",
       researchedBy: { name: "string", icon: "optional: ronan | compass | arch | initials", accent: "#RRGGBB" },
       landmarks: "optional array for the island map",
+      nearby: "optional override { kiteBeach, taverna, bakery, beach } with name, distanceKm, url, lat, lng",
     },
   };
 }
@@ -684,6 +691,14 @@ export async function handleApi(request) {
       const property = await getProperty(slug, stage, privateFeedback);
       if (!property) return json({ error: "not found" }, 404);
       return json({ property, landmarks: await listLandmarks() });
+    }
+
+    if (request.method === "GET" && parts[1] === "properties" && parts[3] === "nearby" && parts.length === 4) {
+      const slug = decodeURIComponent(parts[2]);
+      const [row] = await sql("select payload from properties where slug = $1", [slug]);
+      if (!row) return json({ error: "not found" }, 404);
+      const refresh = url.searchParams.get("refresh") === "1";
+      return json(await getNearby(row.payload, { refresh }));
     }
 
     if (request.method === "POST" && parts[1] === "properties" && parts.length === 2) {
