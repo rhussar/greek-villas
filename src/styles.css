@@ -1737,30 +1737,9 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
 
 .view-switch a {
   gap: 6px;
-  isolation: isolate;
-  position: relative;
-  padding-inline: 12px;
-  color: var(--muted);
-}
-
-.view-switch.ui-glass {
-  --glass-rgb: 224 231 236;
-  --glass-opacity: 82%;
-}
-
-.view-switch a[aria-current="page"] {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.view-switch a[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  z-index: -1;
-  border-radius: inherit;
-  background: #fff;
-  box-shadow: 0 1px 4px #172a3a2b, 0 0 0 1px #172a3a0a;
+  padding-inline: 9px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
 }
 
 .view-switch a:focus-visible { outline-offset: -2px; }
@@ -2249,9 +2228,8 @@ body.is-map .site-header {
   }
 
   .map-mobile-switch button.is-active {
-    color: var(--ink);
-    background: white;
-    box-shadow: 0 1px 4px #172a3a2b;
+    color: white;
+    background: var(--blue);
   }
 
   .map-list {

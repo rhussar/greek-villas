@@ -119,11 +119,11 @@ function header(onMap = false) {
       <h1><a class="site-title" href="/" data-link>${escapeHtml(data.title)}</a></h1>
       <div class="header-controls">
         <div class="view-switch ui-glass ui-overlay" role="group" aria-label="Home view">
-          <a class="ui-button ui-quiet" href="/${query}" data-link ${onMap ? "" : 'aria-current="page"'}>
+          <a class="ui-button ${onMap ? "ui-quiet" : "ui-primary"}" href="/${query}" data-link ${onMap ? "" : 'aria-current="page"'}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>
             List
           </a>
-          <a class="ui-button ui-quiet" href="/map${query}" data-link ${onMap ? 'aria-current="page"' : ""}>
+          <a class="ui-button ${onMap ? "ui-primary" : "ui-quiet"}" href="/map${query}" data-link ${onMap ? 'aria-current="page"' : ""}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg>
             Map
           </a>
