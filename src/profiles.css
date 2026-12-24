@@ -80,25 +80,34 @@
 .profile-row svg { flex: none; margin-left: auto; }
 .profile-row [data-edit] svg { margin: 0; width: 18px; }
 .profile-row [data-choose] span:nth-child(2) { overflow-wrap: anywhere; }
-.profile-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 4px;
-  margin-top: 10px;
-  padding-top: 6px;
+.profiles:has(.profile-menu) {
+  width: min(312px, 100vw - 28px);
+  border-radius: 18px;
+}
+.profiles .profile-menu { padding: 12px; }
+.profile-menu header { margin-bottom: 4px; padding-inline-start: 8px; }
+.profile-menu h2 { font-size: 24px; }
+.profile-menu .avatar { --size: 36px; }
+.profile-menu .profile-row { gap: 4px; font-size: 14px; }
+.profile-menu .profile-row [data-choose] { border-radius: 9px; }
+.profile-menu .profile-row + .profile-action-group { margin-top: 8px; }
+.profile-action-group {
+  padding-top: 3px;
   border-top: 1px solid #132c401a;
 }
-.profile-actions .ui-button {
-  gap: 5px;
-  padding-inline: 8px;
+.profile-action-group + .profile-action-group { margin-top: 3px; }
+.profiles .profile-menu-action {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 7px 8px;
   border-radius: 8px;
   font-size: 14px;
+  text-align: start;
 }
-.profile-actions :is(.profile-add, [data-add-listing]) { color: var(--blue); }
-.profile-actions svg { width: 16px; height: 16px; }
-.profile-actions [data-add-listing] { flex-basis: 100%; justify-content: flex-start; }
-.profile-actions [data-family-signout] { margin-inline-start: auto; color: var(--muted); }
+.profile-menu-action svg { width: 17px; height: 17px; flex: none; }
+.profile-menu-action[data-add-listing] { color: var(--blue); font-weight: 600; }
+.profile-menu-action[data-family-signout] { color: var(--muted); }
 .profiles button[type=submit] {
   width: 100%;
   min-height: 52px;

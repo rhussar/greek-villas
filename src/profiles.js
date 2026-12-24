@@ -6,6 +6,9 @@ const KEY = "greece-house-scout:profile";
 const icon = path => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>`;
 const edit = icon("M4 20l4.4-1L20 7.4a2.5 2.5 0 0 0-3.5-3.5L5 15.5 4 20Zm10-13.5 3.5 3.5");
 const add = icon("M12 5v14M5 12h14");
+const addPerson = icon("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM20 8v6m-3-3h6");
+const mail = icon("M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm-2 2 10 7 10-7");
+const signOut = icon("M10 17l5-5-5-5m5 5H3m6-8h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9");
 const close = icon("M6 6l12 12M6 18 18 6");
 const check = icon("M4 12l5 5L20 6");
 const camera = icon("M8 6l1.5-2h5L16 6h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3Zm8 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z");
@@ -63,8 +66,8 @@ export function openProfiles(profiles, current, onSelect, access, opener) {
   const dialog = document.createElement("dialog");
   dialog.className = "profiles";
   dialog.setAttribute("aria-labelledby", "profiles-title");
-  const heading = title => `<header><h2 id="profiles-title">${title}</h2>
-    <button type="button" class="ui-button ui-glass ui-icon" data-close aria-label="Close profiles">${close}</button></header>`;
+  const heading = (title, closeStyle = "ui-glass") => `<header><h2 id="profiles-title">${title}</h2>
+    <button type="button" class="ui-button ${closeStyle} ui-icon" data-close aria-label="Close profiles">${close}</button></header>`;
   dialog.onclose = () => dialog.remove();
   dialog.onclick = event => {
     if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
@@ -77,7 +80,7 @@ export function openProfiles(profiles, current, onSelect, access, opener) {
   }
 
   function list() {
-    dialog.innerHTML = `<section>${heading("Family profiles")}
+    dialog.innerHTML = `<section class="profile-menu">${heading("Family profiles", "ui-quiet")}
       ${profiles.map((p, i) => `<div class="profile-row">
         ${p.canManage ? `<button type="button" class="ui-button ui-quiet" data-choose="${i}" aria-pressed="${p.id === current?.id}">
           ${avatar(p)}<span>${escapeHtml(p.name)}</span>${p.id === current?.id ? check : ""}
@@ -85,12 +88,16 @@ export function openProfiles(profiles, current, onSelect, access, opener) {
         <button type="button" class="ui-button ui-icon" data-edit="${i}" aria-label="Edit ${escapeHtml(p.name)}">${edit}</button>`
         : `<div class="profile-readonly">${avatar(p)}<span>${escapeHtml(p.name)}</span></div>`}
       </div>`).join("")}
-      <div class="profile-actions">
-        <button class="ui-button ui-quiet" type="button" data-add-listing aria-haspopup="dialog">${add} Add listing</button>
-        <button class="profile-add ui-button ui-quiet" type="button">${add} Add profile</button>
-        ${access.admin ? '<button class="ui-button ui-quiet" type="button" data-invite>Invite family</button>' : ""}
-        ${access.familySession ? '<button class="ui-button ui-quiet" type="button" data-family-signout>Sign out</button>' : ""}
+      <div class="profile-action-group">
+        <button class="profile-menu-action ui-button ui-quiet" type="button" data-add-listing aria-haspopup="dialog">${add} Add listing</button>
       </div>
+      <div class="profile-action-group">
+        <button class="profile-menu-action ui-button ui-quiet" type="button" data-add-profile>${addPerson} Add profile</button>
+        ${access.admin ? `<button class="profile-menu-action ui-button ui-quiet" type="button" data-invite>${mail} Invite family</button>` : ""}
+      </div>
+      ${access.familySession ? `<div class="profile-action-group">
+        <button class="profile-menu-action ui-button ui-quiet" type="button" data-family-signout>${signOut} Sign out</button>
+      </div>` : ""}
     </section>`;
     dialog.querySelectorAll("[data-choose]").forEach(b => b.onclick = () => choose(profiles[b.dataset.choose]));
     dialog.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editor(profiles[b.dataset.edit]));
@@ -98,7 +105,7 @@ export function openProfiles(profiles, current, onSelect, access, opener) {
       dialog.close();
       openListingRequests(opener);
     };
-    dialog.querySelector(".profile-add").onclick = () => editor();
+    dialog.querySelector("[data-add-profile]").onclick = () => editor();
     dialog.querySelector("[data-invite]")?.addEventListener("click", inviteEditor);
     dialog.querySelector("[data-family-signout]")?.addEventListener("click", async event => {
       const button = event.currentTarget;
