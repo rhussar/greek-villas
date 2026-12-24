@@ -1,4 +1,5 @@
 import L from "leaflet";
+import { distanceLabel } from "./distances.js";
 
 const modes = {
   walking: {
@@ -11,10 +12,6 @@ const modes = {
   },
 };
 const routeAttribution = 'Routes: <a href="https://routing.openstreetmap.de/about.html">OSRM / FOSSGIS</a> · <a href="https://www.openstreetmap.org/fixthemap">Fix the map</a>';
-
-function distanceLabel(meters) {
-  return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
-}
 
 function routeDistance(route, checking) {
   if (route?.status === "ok") return distanceLabel(route.distanceMeters);

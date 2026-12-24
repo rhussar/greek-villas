@@ -1,5 +1,6 @@
 import { sql } from "#lookbook-db";
 import { KITE_SPOTS } from "./kite-spots.js";
+import { distanceLabel } from "../src/distances.js";
 import { readCoordinates } from "../src/geo.js";
 
 const CACHE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -23,12 +24,6 @@ export function distanceKm(aLat, aLng, bLat, bLng) {
     Math.sin(dLat / 2) ** 2 +
     Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
   return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-
-export function formatKm(km) {
-  if (!Number.isFinite(km) || km < 0) return null;
-  if (km < 0.05) return "<0.1 km";
-  return `${km.toFixed(1)} km`;
 }
 
 function mapsUrl(name, lat, lng) {
@@ -72,7 +67,7 @@ function nearestSpot(lat, lng, spots) {
       best = {
         name: spot.name,
         distanceKm: Number(km.toFixed(2)),
-        distanceLabel: formatKm(km),
+        distanceLabel: distanceLabel(km * 1000),
         url: httpsUrl(spot.url) || mapsUrl(spot.name, spot.lat, spot.lng),
         lat: spot.lat,
         lng: spot.lng,
@@ -110,7 +105,7 @@ function serializePlace(match, fallbackName) {
   return {
     name,
     distanceKm: Number(match.distanceKm.toFixed(2)),
-    distanceLabel: formatKm(match.distanceKm),
+    distanceLabel: distanceLabel(match.distanceKm * 1000),
     url: website || mapsUrl(name, match.point.lat, match.point.lng),
     lat: match.point.lat,
     lng: match.point.lng,
@@ -228,7 +223,7 @@ function normalizeOverridePlace(value) {
   return {
     name,
     distanceKm: km,
-    distanceLabel: km == null ? null : formatKm(km),
+    distanceLabel: km == null ? null : distanceLabel(km * 1000),
     url,
     lat: Number.isFinite(lat) ? lat : null,
     lng: Number.isFinite(lng) ? lng : null,
@@ -339,7 +334,16 @@ async function computeNearby(property) {
   };
 }
 
-export async function getNearby(property, { refresh = false } = {}) {
+// Refresh display labels on older cached results and stored listing overrides.
+export async function getNearby(property, options) {
+  const result = await loadNearby(property, options);
+  for (const place of Object.values(result.nearby ?? {})) {
+    if (Number.isFinite(place?.distanceKm)) place.distanceLabel = distanceLabel(place.distanceKm * 1000);
+  }
+  return result;
+}
+
+async function loadNearby(property, { refresh = false } = {}) {
   const slug = property?.slug;
   const point = readCoordinates(property);
   if (!slug || !point) {

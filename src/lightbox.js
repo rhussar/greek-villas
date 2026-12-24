@@ -196,7 +196,7 @@ export function createLightbox() {
   function close() {
     root.classList.remove("is-open");
     if (shareControl) {
-      shareControlParent.append(shareControl);
+      shareControlParent.insertBefore(shareControl, shareControlParent.querySelector(".profile-button"));
       shareControl = shareControlParent = undefined;
     }
     document.body.style.overflow = "";
@@ -319,7 +319,7 @@ export function createLightbox() {
   });
 
   window.addEventListener("keydown", (event) => {
-    if (!isOpen()) return;
+    if (!isOpen() || (shareControl && event.target.closest(".share-panel"))) return;
     if (event.key === "Escape") close();
     if (event.key === "ArrowRight") show(index + 1);
     if (event.key === "ArrowLeft") show(index - 1);

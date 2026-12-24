@@ -706,6 +706,34 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
 }
 .lightbox > .share-home { position: absolute; }
 
+/* Keep the preview in the top layer above the map and fullscreen photos. */
+.share-panel {
+  display: none;
+  pointer-events: auto;
+  position: fixed;
+  inset: calc(70px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) auto auto;
+  width: min(328px, 100vw - 28px);
+  max-height: calc(100dvh - 90px);
+  margin: 0;
+  padding: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid #132c4014;
+  border-radius: 20px;
+  box-shadow: 0 12px 48px #112a4129, 0 2px 6px #112a4112;
+  font-size: 14px;
+}
+
+.share-panel:popover-open { display: block; }
+.share-preview, .share-actions { display: flex; align-items: center; gap: 12px; }
+.share-preview { overflow-wrap: anywhere; }
+.share-preview img { width: 64px; height: 64px; flex: none; border-radius: 12px; object-fit: cover; }
+.share-preview strong { display: block; font-size: 16px; line-height: 1.25; font-weight: 500; }
+.share-preview span { display: block; margin-top: 4px; color: var(--muted); }
+.share-actions { margin-top: 14px; gap: 6px; }
+.share-actions button { padding-inline: 18px; }
+.share-actions [data-copy-home] { flex: 1; }
+
 .share-status {
   position: absolute;
   top: calc(100% + 8px);

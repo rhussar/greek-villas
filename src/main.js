@@ -3,6 +3,7 @@ import "@fontsource/inter/500.css";
 import "@fontsource/stix-two-text/400.css";
 import "./styles.css";
 import { hasCoordinates, pointInPolygon, readCoordinates } from "./geo.js";
+import { distanceText } from "./distances.js";
 import { escapeHtml } from "./html.js";
 import { mapLegendHtml } from "./map-legend.js";
 import { avatar, openProfiles, profileButton, selectedProfile, openFamilyAccess, invitationFromLocation } from "./profiles.js";
@@ -786,24 +787,43 @@ function bindPropertyMap(mapEl, property) {
   }
 }
 
-async function shareProperty(property, status) {
+function bindShare(control, property) {
   const url = new URL(`/property/${property.slug}`, location.origin).href;
-  if (navigator.share) {
+  const trigger = control.querySelector("[data-share-home]");
+  const status = control.querySelector("[data-share-status]");
+  const panel = control.querySelector("[popover]");
+
+  async function copyLink() {
+    panel.hidePopover?.();
     try {
-      await navigator.share({ url });
-      return;
-    } catch (error) {
-      if (error.name === "AbortError") return;
+      await navigator.clipboard.writeText(url);
+      status.textContent = "Link copied";
+      clearTimeout(status.copyTimeout);
+      status.copyTimeout = setTimeout(() => { status.textContent = ""; }, 3000);
+    } catch {
+      window.prompt("Copy this home’s link", url);
     }
   }
 
-  try {
-    await navigator.clipboard.writeText(url);
-    status.textContent = "Link copied";
-    clearTimeout(status.copyTimeout);
-    status.copyTimeout = setTimeout(() => { status.textContent = ""; }, 3000);
-  } catch {
-    window.prompt("Copy this home’s link", url);
+  async function systemShare() {
+    panel.hidePopover?.();
+    try {
+      await navigator.share({ title: property.title, url });
+    } catch (error) {
+      if (error.name !== "AbortError") await copyLink();
+    }
+  }
+
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    trigger.addEventListener("click", systemShare);
+  } else if (panel.showPopover) {
+    trigger.popoverTargetElement = panel;
+    panel.querySelector("[data-copy-home]").addEventListener("click", copyLink);
+    const more = panel.querySelector("[data-system-share]");
+    if (navigator.share) more.addEventListener("click", systemShare);
+    else more.remove();
+  } else {
+    trigger.addEventListener("click", copyLink);
   }
 }
 
@@ -838,6 +858,17 @@ function renderProperty(property) {
               <path d="M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/>
             </svg>
           </button>
+          <div class="share-panel" popover role="group" aria-label="Share this home">
+            <div class="share-preview">
+              <img ${responsivePhotoAttrs(hero, "64px")} alt="" loading="lazy">
+              <div><strong>${escapeHtml(property.title)}</strong>
+                <span>${escapeHtml(property.locationLine)}</span></div>
+            </div>
+            <div class="share-actions">
+              <button type="button" class="ui-button ui-primary" data-copy-home autofocus>Copy link</button>
+              <button type="button" class="ui-button ui-quiet" data-system-share>More…</button>
+            </div>
+          </div>
           <output class="share-status ui-glass ui-overlay" data-share-status></output>
         </div>
         ${data.access.admin ? profileButton(currentProfile) : ""}
@@ -921,8 +952,7 @@ function renderProperty(property) {
   bindPropertyMap(document.getElementById("map"), property);
 
   const shareControl = app.querySelector(".share-home");
-  const shareStatus = shareControl.querySelector("[data-share-status]");
-  shareControl.querySelector("[data-share-home]").addEventListener("click", () => shareProperty(property, shareStatus));
+  bindShare(shareControl, property);
   app.querySelectorAll("[data-photo]").forEach((button) => {
     button.addEventListener("click", () => {
       lightbox.open(property.photos, Number(button.dataset.photo), shareControl);
@@ -1193,7 +1223,19 @@ async function boot() {
       data.access.familySession = ownerSession.ok;
     }
     data.profiles ??= [];
-    for (const property of data.properties) property.votes ??= [];
+    for (const property of data.properties) {
+      property.votes ??= [];
+      for (const key of ["note", "overview", "viewNote"]) {
+        if (property[key]) property[key] = distanceText(property[key]);
+      }
+      for (const [key, value] of Object.entries(property.facts ?? {})) {
+        if (typeof value === "string") property.facts[key] = distanceText(value);
+      }
+      if (property.map?.approxLabel) property.map.approxLabel = distanceText(property.map.approxLabel);
+      for (const photo of [...property.photos, ...(property.blueprints ?? [])]) {
+        if (photo.caption) photo.caption = distanceText(photo.caption);
+      }
+    }
     currentProfile = selectedProfile(data.profiles);
     rememberReactions(data.properties, currentProfile?.id);
     if (currentProfile) await migrateLegacyFavorites(data.properties);
