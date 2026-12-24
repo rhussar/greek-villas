@@ -63,10 +63,14 @@ test("family edits reach every scout entry point without allowing stale or bot w
   assert.equal(saved.version, 1);
   assert.deepEqual(saved.requirements, requirements);
   await api("bot-settings", { requirements: [], version: 0 }, family, 409);
+  const { searchInstructions, schema } = await api("integration");
+  assert.match(searchInstructions, /3840 px.*20–40 distinct.*heroIndex.*viewPhotoIndex.*blueprints/);
+  for (const field of ["heroIndex", "viewPhotoIndex", "viewNote", "blueprints"]) assert.ok(schema[field], field);
   for (const path of ["bot-settings", "feedback", "properties", "integration"]) {
     const result = await api(path);
     assert.deepEqual(result.botSettings.requirements, requirements);
     assert.equal(result.botSettings.version, 1);
+    assert.equal(result.searchInstructions, searchInstructions);
   }
 
   const { botSettings: preview } = await api("bot-settings", undefined, identity("key", "preview"));

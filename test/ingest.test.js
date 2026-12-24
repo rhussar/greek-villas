@@ -228,15 +228,29 @@ test("signed scouts can safely ingest concurrently, retry, and fulfill only the 
   assert.equal(largeUpload.photo.aiGenerated, true);
   const thumbnailUrl = `https://lookbook.test${largeUpload.photo.src}&w=160`;
   assert.equal((await handleApi(new Request(thumbnailUrl))).status, 404);
+  const planImage = await sharp({ create: { width: 4800, height: 2700, channels: 3, background: "#f5f5f5" } }).png().toBuffer();
+  const plan = expect(await api("media", { data: planImage.toString("base64") }), 200).photo;
+  assert.deepEqual([plan.width, plan.height], [3840, 2160]);
   const others = await Promise.all([
     api("properties", { ...home, slug: "test-second", bedrooms: 4, listingUrl: "https://example.test/villa/43",
-      photos: [upload.photo.src, largeUpload.photo.src], landmarks: [{ name: "Test beach", lat: 37.01, lng: 25.20 }] }, botA),
+      photos: [upload.photo.src, largeUpload.photo.src], viewPhotoIndex: 1, viewNote: "Sea from the terrace",
+      blueprints: [{ src: plan.src, caption: "Ground floor" }],
+      landmarks: [{ name: "Test beach", lat: 37.01, lng: 25.20 }] }, botA),
     api("properties", { ...home, slug: "test-third", bedrooms: 5, listingUrl: "https://example.test/villa/44",
       photos: [green], landmarks: [{ name: "Test village", lat: 37.02, lng: 25.21 }] }, botB),
   ]);
   for (const response of others) assert.equal(expect(response, 200).status, "created");
   const detected = expect(await api("properties?slug=test-second"), 200).property;
   assert.equal(detected.photos[1].aiGenerated, true);
+  assert.equal(detected.viewPhotoIndex, 1);
+  assert.equal(detected.viewNote, "Sea from the terrace");
+  assert.deepEqual(detected.blueprints[0], { ...plan, caption: "Ground floor" });
+  const fullPlan = await handleApi(new Request(`https://lookbook.test${plan.src}`));
+  assert.equal(fullPlan.status, 200);
+  assert.equal((await sharp(Buffer.from(await fullPlan.arrayBuffer())).metadata()).width, 3840);
+  const inlinePlan = await handleApi(new Request(`https://lookbook.test${plan.src}&w=1920`));
+  assert.equal(inlinePlan.status, 200);
+  assert.equal((await sharp(Buffer.from(await inlinePlan.arrayBuffer())).metadata()).width, 1920);
   const correction = expect(await api("properties", {
     ...detected, photos: [detected.photos[0], { ...detected.photos[1], aiGenerated: false }],
   }), 200);

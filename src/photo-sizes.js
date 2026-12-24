@@ -1,6 +1,6 @@
 import { escapeHtml } from "./html.js";
 
-export const PHOTO_WIDTHS = [160, 320, 640, 960, 1440];
+export const PHOTO_WIDTHS = [160, 320, 640, 960, 1440, 1920, 2560];
 
 export const GALLERY_SIZES = "(max-width: 450px) calc(100vw - 36px), (max-width: 782px) 92vw, (max-width: 930px) 720px, (max-width: 1150px) 50vw, (max-width: 1696px) 53vw, 890px";
 export const PREVIEW_SIZES = "(max-width: 450px) calc(20vw - 15px), (max-width: 782px) calc(18.4vw - 12px), (max-width: 930px) 135px, (max-width: 1150px) calc(10vw - 8px), (max-width: 1696px) calc(10.6vw - 12px), 166px";

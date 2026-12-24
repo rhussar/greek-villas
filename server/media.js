@@ -12,6 +12,8 @@ import { declaresAiGeneration } from "./photo-provenance.js";
 const MAX_DOWNLOAD_BYTES = 12_000_000;
 const MAX_IMAGE_BYTES = 2_500_000;
 const MAX_PIXELS = 40_000_000;
+const FULLSCREEN_EDGE = 3840;
+const COMPACT_EDGE = 2400;
 const FORMATS = new Set(["jpeg", "png", "webp"]);
 const seededPhotos = new Map(seed.properties.flatMap(home =>
   [...home.photos, ...(home.blueprints || [])].map(photo => [photo.src, photo]),
@@ -155,10 +157,14 @@ async function normalizeImage(bytes) {
       throw mediaError("Photos must be JPEG, PNG or WebP images.");
     }
     const aiGenerated = declaresAiGeneration(metadata.xmp);
-    const { data, info } = await image.rotate()
-      .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
+    const encode = edge => image.clone().rotate()
+      .resize({ width: edge, height: edge, fit: "inside", withoutEnlargement: true })
       .webp({ quality: 82 })
       .toBuffer({ resolveWithObject: true });
+    let { data, info } = await encode(FULLSCREEN_EDGE);
+    if (data.length > MAX_IMAGE_BYTES && Math.max(info.width, info.height) > COMPACT_EDGE) {
+      ({ data, info } = await encode(COMPACT_EDGE));
+    }
     if (data.length > MAX_IMAGE_BYTES) throw mediaError("Photo is too large; upload a smaller image.");
     const id = createHash("sha256").update(data).digest("hex");
     return {

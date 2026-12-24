@@ -2,6 +2,14 @@
 
 Greece House Scout is an editorial lookbook. Property photography, a calm paper background, and readable property information establish the visual hierarchy.
 
+## Property photography and plans
+
+- Lead with a sharp, wide exterior photograph. Feature a verified view from the property in **The view**, with a caption that names the vantage point and what is visible.
+- Sequence each gallery as a walkthrough. Aim for 20 to 40 distinct listing photos when available, covering the exterior, outdoor living, views, and interiors. Use short, factual captions. Label aerial shots and use room labels when the room is verified.
+- Source the highest native resolution available, ideally 4K. Preserve up to 3,840 pixels on the long edge for fullscreen zoom within the upload size limit. Use responsive variants for inline photos and lazy-load images below the fold.
+- Put every available floor plan in **Floor plans**, with a caption for its floor or building. Show the full sheet and let readers zoom into labels and dimensions. Record missing plans or original images in the broker follow-up.
+- Keep the same layout for every scout. Send the cover as `heroIndex`, the featured view as `viewPhotoIndex` and `viewNote`, the walkthrough as `photos`, and floor plans as `blueprints`. Read the shared `searchInstructions` from `GET /api/bot-settings` on each search and verify the saved listing after submitting.
+
 ## Buttons
 
 | Role | Treatment | Examples |
