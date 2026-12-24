@@ -530,6 +530,7 @@ function denied(access) {
 }
 
 async function readBotAvatar() {
+  // Prefer a cwd-relative path so the production function tracer includes the file.
   const paths = [
     join(process.cwd(), "server/assets/ronan.png"),
     fileURLToPath(new URL("./assets/ronan.png", import.meta.url)),
@@ -554,10 +555,13 @@ function requireIngest(access) {
   return null;
 }
 
+const CANONICAL_ORIGIN = "https://greek-villas.apps.grok.bot";
+
 function validMutationOrigin(request, url) {
   const origin = request.headers.get("origin");
-  // The published app gateway forwards requests using its deployment hostname.
-  return (!origin || origin === url.origin || origin === "https://greek-villas.apps.grok.bot")
+  // The published app gateway forwards requests using its deployment hostname;
+  // accept the canonical browser Origin even when request.url is rewritten.
+  return (!origin || origin === url.origin || origin === CANONICAL_ORIGIN)
     && /^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") || "");
 }
 

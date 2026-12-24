@@ -66,11 +66,29 @@ test("public gallery, one-time family invites, private sessions, profile ownersh
   const slug = original.properties[0].slug;
   const { response: ownerSession } = await expect("owner-session", {}, admin, 200);
   const cookieAdmin = { cookie: ownerSession.headers.get("set-cookie").split(";")[0] };
-  const proxiedOwner = await handleApi(new Request("https://deployment-internal.test/api/owner-session", {
-    method: "POST", headers: { ...admin, origin: "https://greek-villas.apps.grok.bot", "content-type": "application/json" }, body: "{}",
+  // Production proxy rewrites request.url to an internal host; the browser Origin stays canonical.
+  const proxiedOwner = await handleApi(new Request("https://internal-deploy.example/api/owner-session", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: "https://greek-villas.apps.grok.bot",
+      ...admin,
+    },
+    body: "{}",
   }));
-  assert.equal(proxiedOwner.status, 200);
-  assert.match(proxiedOwner.headers.get("set-cookie"), /HttpOnly; Secure; SameSite=Lax/);
+  assert.equal(proxiedOwner.status, 200, await proxiedOwner.clone().text());
+  assert.match(proxiedOwner.headers.get("set-cookie") || "", /HttpOnly; Secure; SameSite=Lax/);
+  const forgedOwner = await handleApi(new Request("https://internal-deploy.example/api/owner-session", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: "https://other.test",
+      ...admin,
+    },
+    body: "{}",
+  }));
+  assert.equal(forgedOwner.status, 403);
+  assert.equal((await forgedOwner.json()).error, "Send a same-origin JSON request.");
   const { data: publicOwner } = await expect("properties", undefined, cookieAdmin, 200);
   assert.equal(publicOwner.access.admin, true);
   assert.equal(publicOwner.access.familySession, true);
