@@ -1,4 +1,5 @@
 import "./styles.css";
+import { hasCoordinates, pointInPolygon, readCoordinates } from "./geo.js";
 import { escapeHtml } from "./html.js";
 import { avatar, openProfiles, profileButton, selectedProfile, openFamilyAccess, invitationFromLocation } from "./profiles.js";
 import { createLightbox } from "./lightbox.js";
@@ -25,6 +26,11 @@ const app = document.getElementById("app");
 const lightbox = createLightbox();
 let mapInstance = null;
 let mapObserver = null;
+let scoutMap = null;
+let mapBoundary = null;
+let mapSelectedSlug = null;
+let mapDrawMode = false;
+let mapMobileView = "map";
 let currentProfile;
 let familyRevision = 0;
 let data = { title: "Greece House Scout", properties: [], landmarks: {}, access: {} };
@@ -59,6 +65,8 @@ function propertyBySlug(slug) {
 }
 
 function destroyMap() {
+  scoutMap?.destroy();
+  scoutMap = null;
   mapObserver?.disconnect();
   mapObserver = null;
   if (mapInstance) {
@@ -68,21 +76,22 @@ function destroyMap() {
 }
 
 function navigate(path) {
-  const fromList = location.pathname === "/" && path.startsWith("/property/");
-  history.pushState(fromList ? { shortlist: location.search } : {}, "", path);
+  const fromList = ["/", "/map"].includes(location.pathname) && path.startsWith("/property/");
+  history.pushState(fromList ? { shortlist: location.pathname + location.search } : {}, "", path);
   render();
   window.scrollTo(0, 0);
 }
 
-function header() {
+function header(onMap = false) {
   return `
     <header class="site-header">
       <h1><a class="site-title" href="/" data-link>${escapeHtml(data.title)}</a></h1>
       <div class="header-controls">
-        ${data.access.family ? `<nav aria-label="Home filters">${filterDropdown()}</nav>
+        ${!onMap && data.access.family ? `<nav aria-label="Home filters">${filterDropdown()}</nav>
         <button class="add-listing-btn ui-button ui-glass" type="button" data-add-listing aria-label="Add listing" title="Add listing">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>` : ""}
+        <a class="view-switch ui-button ui-glass ui-overlay" data-link href="${onMap ? "/" : "/map"}">${onMap ? "Shortlist" : "Map"}</a>
         ${familyControl()}
       </div>
     </header>
@@ -423,6 +432,172 @@ function renderIndex() {
   app.querySelectorAll("[data-home]").forEach(bindGallery);
 }
 
+function mappedCountLabel(visible, total, unmapped) {
+  if (mapBoundary) {
+    return `${visible.length} ${visible.length === 1 ? "home" : "homes"} in this area`;
+  }
+  if (unmapped) {
+    return `${total} ${total === 1 ? "home" : "homes"} · ${unmapped} without a map pin`;
+  }
+  return `${total} ${total === 1 ? "home" : "homes"}`;
+}
+
+function visibleMapProperties() {
+  return data.properties.filter((property) => {
+    if (!mapBoundary) return true;
+    const point = readCoordinates(property);
+    if (!point) return false;
+    return pointInPolygon(point.lat, point.lng, mapBoundary);
+  });
+}
+
+function mapListItem(property) {
+  const hero = property.photos[property.heroIndex] || property.photos[0];
+  const selected = property.slug === mapSelectedSlug;
+  const unmapped = !hasCoordinates(property);
+  return `
+    <article
+      class="map-list-card ${selected ? "is-selected" : ""} ${unmapped ? "is-unmapped" : ""}"
+      data-map-card="${escapeHtml(property.slug)}"
+    >
+      <button class="map-list-select" type="button" ${unmapped ? "disabled" : ""} data-map-select="${escapeHtml(property.slug)}" aria-pressed="${selected ? "true" : "false"}">
+        ${
+          hero
+            ? `<img class="map-list-photo" ${responsivePhotoAttrs(hero, "88px")} loading="lazy" alt="" />`
+            : `<span class="map-list-photo is-empty"></span>`
+        }
+        <span class="map-list-copy">
+          <span class="map-list-kicker">${escapeHtml(property.locationLine)}</span>
+          <span class="map-list-title">${escapeHtml(property.title)}</span>
+          <span class="map-list-price">${escapeHtml(property.priceLabel)}</span>
+          <span class="map-list-specs">${escapeHtml(property.specLine)}</span>
+          ${unmapped ? `<span class="map-list-missing">Map pin pending</span>` : ""}
+        </span>
+      </button>
+      <div class="map-list-actions">
+        ${voteButtons(property.slug, "ui-icon")}
+        <a class="map-list-link ui-button ui-primary" href="/property/${escapeHtml(property.slug)}" data-link>View home</a>
+      </div>
+    </article>
+  `;
+}
+
+function renderMapList() {
+  const list = document.querySelector("[data-map-list]");
+  const count = document.querySelector("[data-map-count]");
+  if (!list || !count) return;
+  const visible = visibleMapProperties();
+  const unmapped = data.properties.filter((property) => !hasCoordinates(property)).length;
+  count.textContent = mappedCountLabel(visible, data.properties.length, unmapped);
+  document.querySelectorAll("[data-clear-boundary]").forEach((button) => {
+    button.hidden = !mapBoundary;
+  });
+  if (!visible.length) {
+    list.innerHTML = `<p class="map-list-empty">${mapBoundary ? "No homes sit inside this boundary." : "No homes in the shortlist yet."}</p>`;
+    return;
+  }
+  list.innerHTML = visible.map(mapListItem).join("");
+}
+
+function syncMapChrome() {
+  const draw = document.querySelector("[data-draw-boundary]");
+  const hint = document.querySelector("[data-draw-hint]");
+  const page = document.querySelector(".map-page");
+  if (draw) {
+    draw.classList.toggle("is-active", mapDrawMode);
+    draw.setAttribute("aria-pressed", mapDrawMode ? "true" : "false");
+    draw.textContent = mapDrawMode ? "Drawing…" : "Draw";
+  }
+  if (hint) hint.hidden = !mapDrawMode;
+  if (page) {
+    page.dataset.mobileView = mapMobileView;
+  }
+  document.querySelectorAll("[data-map-view]").forEach((button) => {
+    const active = button.dataset.mapView === mapMobileView;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+
+function selectMapProperty(slug, { source } = {}) {
+  mapSelectedSlug = slug;
+  document.querySelectorAll("[data-map-card]").forEach((card) => {
+    const selected = card.dataset.mapCard === slug;
+    card.classList.toggle("is-selected", selected);
+    const button = card.querySelector("[data-map-select]");
+    if (button) button.setAttribute("aria-pressed", selected ? "true" : "false");
+  });
+  if (scoutMap) {
+    scoutMap.highlight(slug, {
+      pan: source === "list",
+      openPreview: source === "list",
+    });
+  }
+  if (source === "map" && !matchMedia("(max-width: 860px)").matches) {
+    const card = document.querySelector(`[data-map-card="${CSS.escape(slug)}"]`);
+    card?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+
+function applyMapBoundary(ring) {
+  mapBoundary = ring;
+  const visible = visibleMapProperties();
+  scoutMap.setProperties(visible);
+  if (mapSelectedSlug && !visible.some((property) => property.slug === mapSelectedSlug)) {
+    mapSelectedSlug = null;
+  }
+  renderMapList();
+  syncMapChrome();
+}
+
+async function renderMapPage() {
+  document.title = `Map · ${data.title}`;
+  document.body.classList.remove("is-detail");
+  document.body.classList.add("is-map");
+  mapDrawMode = false;
+  app.innerHTML = `
+    ${header(true)}
+    <main class="map-page">
+      <aside class="map-list-panel">
+        <div class="map-list-toolbar">
+          <p class="map-count" data-map-count></p>
+          <button class="map-text-btn" type="button" data-clear-boundary hidden>Clear boundary</button>
+        </div>
+        <div class="map-list" data-map-list></div>
+      </aside>
+      <section class="map-stage" aria-label="Property map">
+        <div class="map-stage-tools">
+          <button class="map-tool-btn" type="button" data-draw-boundary aria-pressed="false">Draw</button>
+          <button class="map-tool-btn" type="button" data-clear-boundary hidden>Reset</button>
+          <p class="map-draw-hint" data-draw-hint hidden>Drag around an area, then release to filter.</p>
+        </div>
+        <div id="scout-map"></div>
+      </section>
+      <div class="map-mobile-switch" role="group" aria-label="Map or list">
+        <button type="button" data-map-view="map">Map</button>
+        <button type="button" data-map-view="list">List</button>
+      </div>
+    </main>
+  `;
+  renderMapList();
+  syncMapChrome();
+
+  const mapEl = document.getElementById("scout-map");
+  const { createScoutMap } = await import("./scout-map.js");
+  if (!mapEl.isConnected) return;
+  scoutMap = createScoutMap(mapEl, {
+    onSelect: (slug) => selectMapProperty(slug, { source: "map" }),
+    onBoundary: (ring) => applyMapBoundary(ring),
+    onDrawMode: (active) => {
+      mapDrawMode = active;
+      syncMapChrome();
+    },
+  });
+  scoutMap.setProperties(visibleMapProperties(), { fit: true });
+  if (mapBoundary) scoutMap.setBoundary(mapBoundary);
+  if (mapSelectedSlug) scoutMap.highlight(mapSelectedSlug);
+}
+
 function blueprintsSection(property) {
   const plans = Array.isArray(property.blueprints) ? property.blueprints : [];
   if (!plans.length) {
@@ -502,7 +677,34 @@ function agentFooter(property, contact) {
     </footer>`;
 }
 
+function bindPropertyMap(mapEl, property) {
+  if (!mapEl) return;
+  const showMap = async () => {
+    try {
+      const { renderMap } = await import("./map.js");
+      if (!mapEl.isConnected) return;
+      mapInstance = renderMap(mapEl, property, data.landmarks[property.map.island] || []);
+    } catch {
+      if (!mapEl.isConnected) return;
+      mapEl.textContent = "The map could not be loaded. Refresh the page to try again.";
+    }
+  };
+  // Keep map layout and tile requests off the first paint when opening a home.
+  if (location.hash === "#map" || !("IntersectionObserver" in window)) {
+    showMap();
+  } else {
+    mapObserver = new IntersectionObserver(([entry], observer) => {
+      if (!entry.isIntersecting || observer !== mapObserver) return;
+      observer.disconnect();
+      mapObserver = null;
+      showMap();
+    }, { rootMargin: "300px 0px" });
+    mapObserver.observe(mapEl);
+  }
+}
+
 function renderProperty(property) {
+  const backLabel = history.state?.shortlist === "/map" ? "Back to map" : "Back to shortlist";
   const contact = listingContact(property);
   document.title = `${property.title} · ${data.title}`;
   document.body.classList.add("is-detail");
@@ -522,7 +724,7 @@ function renderProperty(property) {
 
   app.innerHTML = `
     <div class="detail-bar">
-      <a class="detail-btn detail-back ui-button ui-glass ui-overlay" href="/${escapeHtml(history.state?.shortlist || "")}" data-link aria-label="Back to shortlist" title="Back to shortlist"></a>
+      <a class="detail-btn detail-back ui-button ui-glass ui-overlay" href="${escapeHtml(history.state?.shortlist || "/")}" data-link aria-label="${backLabel}" title="${backLabel}"></a>
       <div class="detail-actions">
         ${voteButtons(property.slug, "detail-btn")}
         ${familyControl()}
@@ -582,42 +784,20 @@ function renderProperty(property) {
         <dl class="fact-list">${facts}</dl>
       </section>` : ""}
       ${blueprintsSection(property)}
-      <section class="map-section">
+      ${hasCoordinates(property) ? `<section class="map-section">
         <div class="map-wrap">
           <h2 class="section-heading">Map</h2>
           ${property.map.approximate ? `<p class="map-note">${escapeHtml(property.map.approxLabel)}</p>` : ""}
         </div>
         <div id="map"></div>
         <div class="map-wrap">${mapLegendHtml()}</div>
-      </section>
+      </section>` : '<p class="map-note map-wrap">Map pin pending</p>'}
       <section class="photo-stream">${photos}</section>
       ${agentFooter(property, contact)}
     </article>
   `;
 
-  const mapEl = document.getElementById("map");
-  const showMap = async () => {
-    try {
-      const { renderMap } = await import("./map.js");
-      if (!mapEl.isConnected) return;
-      mapInstance = renderMap(mapEl, property, data.landmarks[property.map.island] || []);
-    } catch {
-      if (!mapEl.isConnected) return;
-      mapEl.textContent = "The map could not be loaded. Refresh the page to try again.";
-    }
-  };
-  // Keep map layout and tile requests off the first paint when opening a home.
-  if (location.hash === "#map" || !("IntersectionObserver" in window)) {
-    showMap();
-  } else {
-    mapObserver = new IntersectionObserver(([entry], observer) => {
-      if (!entry.isIntersecting || observer !== mapObserver) return;
-      observer.disconnect();
-      mapObserver = null;
-      showMap();
-    }, { rootMargin: "300px 0px" });
-    mapObserver.observe(mapEl);
-  }
+  bindPropertyMap(document.getElementById("map"), property);
 
   app.querySelectorAll("[data-photo]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -695,9 +875,17 @@ async function applyReaction(slug, tapped) {
 
 function render() {
   destroyMap();
+  document.body.classList.remove("is-map");
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   if (path === "/") {
     renderIndex();
+    return;
+  }
+  if (path === "/map") {
+    renderMapPage().catch(() => {
+      const map = document.getElementById("scout-map");
+      if (map) map.textContent = "Couldn’t load the map. Refresh to try again.";
+    });
     return;
   }
   const match = path.match(/^\/property\/([^/]+)$/);
@@ -750,6 +938,38 @@ document.addEventListener("click", (event) => {
   const settings = event.target.closest("[data-bot-settings]");
   if (settings) {
     openBotSettings(settings);
+    return;
+  }
+
+  const draw = event.target.closest("[data-draw-boundary]");
+  if (draw && scoutMap) {
+    scoutMap.setDrawMode(!scoutMap.isDrawMode());
+    return;
+  }
+
+  const clearBoundary = event.target.closest("[data-clear-boundary]");
+  if (clearBoundary && scoutMap) {
+    scoutMap.clearBoundary();
+    return;
+  }
+
+  const viewToggle = event.target.closest("[data-map-view]");
+  if (viewToggle) {
+    mapMobileView = viewToggle.dataset.mapView === "list" ? "list" : "map";
+    syncMapChrome();
+    scoutMap?.invalidate();
+    return;
+  }
+
+  const select = event.target.closest("[data-map-select]");
+  if (select && scoutMap) {
+    const slug = select.dataset.mapSelect;
+    if (window.matchMedia("(max-width: 860px)").matches) {
+      mapMobileView = "map";
+      syncMapChrome();
+      scoutMap?.invalidate();
+    }
+    selectMapProperty(slug, { source: "list" });
     return;
   }
 

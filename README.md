@@ -34,6 +34,6 @@ npm install
 npm run dev
 ```
 
-The app runs at `http://127.0.0.1:4173`. Property pages live at `/property/<slug>`. Set an ingest secret in the environment to enable uploads.
+The app runs at `http://127.0.0.1:4173`. Open `/map` to browse homes or draw an area to filter the list. Property pages live at `/property/<slug>`. Set an ingest secret in the environment to enable uploads.
 
 Run `npm test` to verify feedback, concurrent ingestion, authentication, listing requests and media handling. Tests use isolated databases.
