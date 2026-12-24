@@ -41,6 +41,17 @@ create table if not exists family_invites (
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   primary key (stage, token_hash)
 );
+create table if not exists family_access_links (stage text primary key, token_hash text not null);
+create table if not exists family_invitation_links (
+  stage text not null, token_hash text not null, created_by text not null,
+  created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  primary key (stage, token_hash)
+);
+create table if not exists family_access_requests (
+  stage text not null, id text not null, phone_key text not null, sent integer not null default 0,
+  created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  primary key (stage, id), unique (stage, phone_key)
+);
 create table if not exists listing_requests (
   id text primary key, stage text not null, listing_url text not null, listing_key text not null,
   property_slug text references properties(slug) on delete cascade, requested_by text,

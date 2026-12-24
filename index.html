@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#f9f9f7" />
+    <!-- share metadata -->
     <meta name="description" content="A quiet lookbook of shortlisted homes in Greece." />
     <meta property="og:title" content="Greece House Scout" />
     <meta property="og:image" content="/og.jpg" />
@@ -12,17 +13,13 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Greece House Scout</title>
+    <!-- /share metadata -->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/api/properties?view=gallery" as="fetch" crossorigin="anonymous" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&amp;family=STIX+Two+Text&amp;display=swap"
-      rel="stylesheet" media="print" onload="this.media='all'"
-    />
   </head>
   <body>
     <div id="app"><p class="empty" role="status">Loading the shortlist…</p></div>
+    <script src="/family-request.js" defer></script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

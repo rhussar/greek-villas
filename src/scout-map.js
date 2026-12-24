@@ -3,9 +3,13 @@ import { escapeHtml } from "./html.js";
 import L from "leaflet";
 import { addCoastalMap, coastalSource } from "./coastal-tiles.js";
 import "leaflet/dist/leaflet.css";
-import { compactPrice, hasCoordinates, readCoordinates, simplifyRing } from "./geo.js";
+import { compactPrice, hasCoordinates, priceGroups, priceOffsets, readCoordinates, simplifyRing } from "./geo.js";
+import { responsivePhotoAttrs } from "./photo-sizes.js";
 
 const GREECE_CENTER = [37.4, 25.2];
+const PREVIEW_WIDTH = 272;
+const PRICE_WIDTH = 76;
+const PRICE_HEIGHT = 32;
 
 // Start source discovery while the gallery request is still in flight.
 coastalSource();
@@ -15,30 +19,44 @@ function priceIcon(property, active) {
   const selected = active ? " is-active" : "";
   return L.divIcon({
     className: "price-pill-wrap",
-    html: `<button class="price-pill${approx}${selected}" type="button" tabindex="-1" data-slug="${escapeHtml(property.slug)}">${escapeHtml(compactPrice(property.priceEur))}</button>`,
-    iconSize: [76, 30],
-    iconAnchor: [38, 30],
-    popupAnchor: [0, -28],
+    html: `<span class="price-pill${approx}${selected}">${escapeHtml(compactPrice(property.priceEur))}</span>`,
+    iconSize: [PRICE_WIDTH, PRICE_HEIGHT],
+    iconAnchor: [PRICE_WIDTH / 2, PRICE_HEIGHT],
+    popupAnchor: [0, -PRICE_HEIGHT],
   });
 }
 
 export function previewHtml(property) {
   const hero = property.photos?.[property.heroIndex] || property.photos?.[0];
+  const location = property.locationLine || [property.area, property.island].filter(Boolean).join(", ");
   const photo = hero
-    ? `<img class="map-preview-photo" src="${escapeHtml(hero.src)}" alt="${escapeHtml(hero.caption || property.title)}" />`
+    ? `<img class="map-preview-photo" ${responsivePhotoAttrs(hero, `${PREVIEW_WIDTH}px`)} alt="${escapeHtml(hero.caption || property.title)}" />`
     : `<div class="map-preview-photo is-empty"></div>`;
+  const { bedrooms, bathrooms, interiorSqm, plotSqm } = property;
+  const specs = [
+    [bedrooms, bedrooms === 1 ? "bed" : "beds"],
+    [bathrooms, bathrooms === 1 ? "bath" : "baths"],
+    [interiorSqm, "m² interior"],
+    [plotSqm, "m² plot"],
+  ].filter(([value]) => Number.isFinite(value))
+    .map(([value, label]) => `<li>${value.toLocaleString("en-US")} ${label}</li>`).join("");
   const pinNote = property.map?.approximate
-    ? `<p class="map-preview-note">${escapeHtml(property.map.approxLabel || "Approximate location")}</p>`
+    ? `<small class="map-preview-note">${escapeHtml(property.map.approxLabel || "Approximate location")}</small>`
     : "";
   return `
     <article class="map-preview">
       ${photo}
       <div class="map-preview-body">
-        <h3 class="map-preview-title">${escapeHtml(property.title)}</h3>
-        <p class="map-preview-price">${escapeHtml(property.priceLabel)}</p>
-        <p class="map-preview-specs">${escapeHtml(property.specLine)}</p>
+        <div class="map-preview-heading">
+          ${location ? `<span class="map-preview-location">${escapeHtml(location)}</span>` : ""}
+          <h3 class="map-preview-title">${escapeHtml(property.title)}</h3>
+        </div>
+        ${specs ? `<ul class="map-preview-specs">${specs}</ul>` : ""}
         ${pinNote}
-        <a class="map-preview-link" href="/property/${escapeHtml(property.slug)}" data-link>View residence <span aria-hidden="true">→</span></a>
+        <div class="map-preview-actions">
+          <strong class="map-preview-price">${escapeHtml(property.priceLabel)}</strong>
+          <a class="map-preview-link ui-button ui-primary" href="/property/${escapeHtml(property.slug)}" data-link>View home</a>
+        </div>
       </div>
     </article>
   `;
@@ -83,6 +101,7 @@ export function createScoutMap(container, options = {}) {
   const popupPadding = L.point(inset + 12, 84);
 
   const markers = new Map();
+  const groups = [];
   let properties = [];
   let selectedSlug = null;
   let boundaryLayer = null;
@@ -134,13 +153,77 @@ export function createScoutMap(container, options = {}) {
 
   function refreshMarker(property) {
     const marker = markers.get(property.slug);
-    if (!marker) return;
-    marker.setIcon(priceIcon(property, property.slug === selectedSlug));
+    if (!marker?.getElement()) return;
+    marker.getElement().querySelector(".price-pill").classList.toggle("is-active", property.slug === selectedSlug);
     marker.setZIndexOffset(property.slug === selectedSlug ? 900 : 400);
   }
 
+  function enableKeyboard(marker, label) {
+    const el = marker.getElement();
+    el.setAttribute("aria-label", label);
+    el.addEventListener("keydown", event => {
+      if (event.key !== " " && event.key !== "Enter") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) el.click();
+    });
+  }
+
+  function groupMarker(members) {
+    const bounds = L.latLngBounds(members.map(({ marker }) => marker.getLatLng()));
+    const label = `${members.length} homes`;
+    const marker = L.marker(bounds.getCenter(), {
+      icon: L.divIcon({
+        className: "price-pill-wrap",
+        html: `<span class="price-pill price-group">${label}</span>`,
+        iconSize: [PRICE_WIDTH, PRICE_HEIGHT],
+        iconAnchor: [PRICE_WIDTH / 2, PRICE_HEIGHT],
+      }),
+    }).addTo(map);
+    enableKeyboard(marker, `Zoom in to ${label}`);
+    marker.on("click", () => {
+      const fit = map.getBoundsZoom(bounds, false, L.point(inset + 112, 160));
+      const level = Math.min(map.getMaxZoom(), Math.max(map.getZoom() + 2, fit));
+      const center = map.project(bounds.getCenter(), level).subtract([inset / 2, 0]);
+      map.setView(map.unproject(center, level), level, { animate: false });
+    });
+    return marker;
+  }
+
+  function layoutPrices() {
+    for (const group of groups.splice(0)) group.remove();
+    const candidates = [];
+    for (const [slug, marker] of markers) {
+      if (slug === selectedSlug || map.getZoom() >= map.getMaxZoom()) continue;
+      const point = map.latLngToLayerPoint(marker.getLatLng());
+      candidates.push({ x: point.x, y: point.y, marker });
+    }
+    const hidden = new Set();
+    for (const members of priceGroups(candidates, PRICE_WIDTH, PRICE_HEIGHT)) {
+      for (const { marker } of members) hidden.add(marker);
+      groups.push(groupMarker(members));
+    }
+    const pins = [...groups];
+    for (const marker of markers.values()) {
+      if (hidden.has(marker)) marker.remove();
+      else pins.push(marker.addTo(map));
+    }
+    const points = pins.map(marker => map.latLngToLayerPoint(marker.getLatLng()));
+    const offsets = priceOffsets(points, PRICE_WIDTH + 4, PRICE_HEIGHT + 6);
+    pins.forEach((marker, i) => {
+      const dy = offsets[i];
+      const el = marker.getElement();
+      el.style.marginTop = `${dy - PRICE_HEIGHT}px`;
+      el.style.setProperty("--anchor-offset", `${-dy}px`);
+      marker.options.icon.options.popupAnchor = [0, dy - PRICE_HEIGHT];
+      if (marker.isPopupOpen()) marker.getPopup().update();
+    });
+  }
+  map.on("zoomend", layoutPrices);
+
   function clearMarkers() {
     for (const marker of markers.values()) marker.remove();
+    for (const group of groups.splice(0)) group.remove();
     markers.clear();
   }
 
@@ -154,27 +237,33 @@ export function createScoutMap(container, options = {}) {
         keyboard: true,
         title: `${property.title}, ${property.priceLabel}`,
         riseOnHover: true,
-      }).addTo(map);
+      });
       marker.bindPopup(previewHtml(property), {
         className: "map-preview-popup",
         closeButton: true,
-        maxWidth: 280,
-        minWidth: 240,
+        maxWidth: PREVIEW_WIDTH,
+        minWidth: PREVIEW_WIDTH,
         autoPan: true,
         autoPanPaddingTopLeft: popupPadding,
         autoPanPaddingBottomRight: [12, 76],
       });
+      marker.on("popupopen", ({ popup }) => {
+        popup.getElement()?.querySelector(".leaflet-popup-close-button")?.classList.add("ui-button", "ui-glass", "ui-overlay");
+      });
       marker.on("click", () => {
         onSelect(property.slug);
       });
-      const iconEl = marker.getElement();
-      if (iconEl) {
+      marker.on("add", () => {
+        const iconEl = marker.getElement();
         iconEl.dataset.slug = property.slug;
         iconEl.dataset.lat = String(point.lat);
         iconEl.dataset.lng = String(point.lng);
-      }
+        enableKeyboard(marker, `${property.title}, ${compactPrice(property.priceEur)}`);
+        refreshMarker(property);
+      });
       markers.set(property.slug, marker);
     }
+    layoutPrices();
   }
 
   function setDraftLine(points) {
@@ -301,12 +390,13 @@ export function createScoutMap(container, options = {}) {
       selectedSlug = null;
       map.closePopup();
     }
+    if (fit || map.getZoom() == null) syncLayout({ fit: true });
     renderMarkers();
-    if (fit) syncLayout({ fit: true });
   }
 
   function highlight(slug, { pan = false, openPreview = false } = {}) {
     selectedSlug = slug || null;
+    if (markers.has(slug) && !map.hasLayer(markers.get(slug))) layoutPrices();
     for (const property of mappedProperties()) refreshMarker(property);
     const property = properties.find((item) => item.slug === slug);
     const marker = slug ? markers.get(slug) : null;

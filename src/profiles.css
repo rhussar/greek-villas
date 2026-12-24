@@ -59,7 +59,12 @@
 .profiles::backdrop { background: rgb(11 31 47 / 14%); }
 .is-detail .profiles { inset: 72px 14px auto auto; }
 @media (max-width: 560px) {
-  .profiles, .is-detail .profiles { inset: auto 14px calc(14px + env(safe-area-inset-bottom)); margin-inline: auto; max-height: calc(100dvh - 28px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
+  .profiles,
+  .is-detail .profiles {
+    inset: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+    margin: auto;
+    max-height: calc(100dvh - 28px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  }
 }
 .profiles section, .profiles form { padding: 16px 20px 20px; }
 .profiles header, .profiles button, .profile-row, .profile-fields {
@@ -79,6 +84,7 @@
 .profiles .profile-menu { padding: 12px; }
 .profile-menu header { margin-bottom: 4px; padding-inline-start: 8px; }
 .profile-menu h2 { font-size: 24px; }
+.profile-menu h2:focus { outline: none; }
 .profile-row { gap: 4px; margin-block: 5px; }
 .profile-row .avatar { --size: 36px; }
 .profiles .profile-identity {
@@ -94,7 +100,6 @@
   text-align: start;
 }
 .profile-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.profile-identity.profile-readonly { color: var(--muted); }
 .profile-identity[aria-pressed="true"]:not(:hover, :active) { background-color: transparent; }
 .profile-identity > svg { flex: none; margin-inline-start: auto; width: 16px; color: var(--blue); }
 .profile-row [data-edit] svg { width: 16px; height: 16px; }
@@ -192,21 +197,18 @@
 .family-vote .words { display: grid; min-width: 0; gap: 1px; }
 .family-vote .words span { font-weight: 400; white-space: pre-wrap; font-size: 15px; line-height: 1.4; color: var(--muted); }
 
-.profile-access-action { width: 100%; margin-top: 8px; }
 .profiles.family-invitation { width: min(440px, calc(100% - 32px)); }
-.family-invitation::backdrop {
-  background: rgb(11 31 47 / 20%);
-  backdrop-filter: blur(8px);
-}
+.family-invitation::backdrop { background: rgb(11 31 47 / 20%); }
 .family-invitation form { padding: clamp(22px, 5vw, 30px); }
 .family-invitation h2 { font-size: clamp(29px, 5vw, 34px); }
+.family-invitation button[data-join-guest] { margin-top: 8px; }
 @media (min-width: 561px) {
   .profiles.family-invitation { inset: 0; margin: auto; }
 }
 .family-access form > p:not([role]) { color: var(--muted); font-size: 14px; }
-.family-access button[data-guest] { min-height: 44px; margin-top: 8px; }
+.family-access [hidden], .family-access [role="status"]:empty { display: none; }
 .family-access-label { display: grid; gap: 6px; margin-top: 14px; font-size: 14px; }
-.family-access-label input, .family-access-label select, [data-invite-result] input {
+.family-access-label input {
   width: 100%;
   min-width: 0;
   border: 1px solid #132c4029;
@@ -218,5 +220,43 @@
   font: inherit;
   box-sizing: border-box;
 }
-.family-owner-signin { display: block; margin-top: 16px; text-align: center; color: var(--blue); font-size: 14px; }
 .family-access-control { pointer-events: auto; padding: 10px 14px; border-radius: 99px; font-size: 14px; white-space: nowrap; }
+
+.invite-editor label, .invite-editor > p, .invite-row {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.invite-editor label { display: grid; gap: 5px; margin-top: 14px; }
+.invite-editor select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid #ccd6de;
+  border-radius: 10px;
+  background: white;
+  font: inherit;
+  color: inherit;
+}
+.invite-editor [data-terms], .invite-row small { color: var(--muted); }
+.invite-editor [data-links]:empty + [data-revoke-note] { display: none; }
+.invite-editor [data-revoke-note] { display: block; color: var(--muted); }
+.invite-editor [data-links]:not(:empty) { margin-top: 16px; }
+.invite-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #132c401a;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.invite-row small { display: block; }
+.invite-row button { padding-inline: 10px; color: var(--disliked); }
+
+.invite-editor input[readonly] { width: 100%; margin-top: 12px; font-size: 14px; }
+@media (max-width: 355px) {
+  .detail-actions .profile-button { --size: 44px; margin-left: 0; }
+  .detail-actions .detail-btn { width: 44px; height: 44px; }
+  .detail-actions { gap: 4px; }
+}

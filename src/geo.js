@@ -48,3 +48,35 @@ export function simplifyRing(points, minDistance = 0.00018) {
   simplified.push(points[points.length - 1]);
   return simplified.length >= 3 ? simplified : points.slice();
 }
+
+// Keep the geographic anchor fixed. Move only labels whose hit areas collide,
+// choosing the closest free edge of the labels in the same column.
+export function priceOffsets(points, width, height) {
+  const occupied = [];
+  return points.map(({ x, y }) => {
+    const column = occupied.filter(pin => Math.abs(pin.x - x) < width);
+    const free = bottom => column.every(pin => Math.abs(pin.y - bottom) >= height);
+    let bottom = y;
+    if (!free(y)) {
+      bottom = column.flatMap(pin => [pin.y - height, pin.y + height])
+        .filter(free).sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0];
+    }
+    occupied.push({ x, y: bottom });
+    return bottom - y;
+  });
+}
+
+// Collapse dense groups at overview zoom. Keep pairs and triples directly selectable.
+export function priceGroups(points, width, height) {
+  const remaining = new Set(points);
+  const groups = [];
+  for (const point of points) {
+    if (!remaining.has(point)) continue;
+    const nearby = [...remaining].filter(other =>
+      Math.abs(point.x - other.x) < width && Math.abs(point.y - other.y) < height);
+    if (nearby.length < 4) continue;
+    groups.push(nearby);
+    for (const member of nearby) remaining.delete(member);
+  }
+  return groups;
+}

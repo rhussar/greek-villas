@@ -86,15 +86,59 @@ function connectionDetails(info) {
     </details>` };
 }
 
-export function openBotSettings(opener) {
+function renderOwnerSignIn(dialog, access) {
+  dialog.classList.add("bot-settings-owner-access");
+  dialog.insertAdjacentHTML("beforeend", `
+    <div class="bot-settings-body">
+      ${access.ownerCanSignIn
+        ? '<button type="button" class="bot-settings-primary ui-button ui-primary" data-owner-signin>Sign in as owner</button>'
+        : `<a class="bot-settings-primary ui-button ui-primary" href="${escapeHtml(access.ownerSignIn || "/__cursor/sign-in")}?return_to=${encodeURIComponent(location.pathname)}">Sign in as owner</a>`}
+      <p class="bot-settings-status" role="status"></p>
+    </div>`);
+  dialog.querySelector("[data-owner-signin]")?.addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/owner-session", {
+        method: "POST", headers: { "content-type": "application/json" }, body: "{}",
+      });
+      if (!response.ok) throw new Error();
+      location.reload();
+    } catch {
+      dialog.querySelector('[role="status"]').textContent = "Couldn’t sign in. Please try again.";
+      button.disabled = false;
+    }
+  });
+}
+
+export function openBotSettings(opener, access) {
   const dialog = document.createElement("dialog");
   dialog.className = "bot-settings";
   dialog.setAttribute("aria-labelledby", "bot-settings-title");
   dialog.innerHTML = `
     <header class="bot-settings-header">
-      <h2 id="bot-settings-title">Bot settings</h2>
-      <button type="button" class="bot-settings-close ui-button ui-glass ui-icon" data-close-settings aria-label="Close bot settings" autofocus>${closeIcon}</button>
-    </header>
+      <h2 id="bot-settings-title"${access.family ? "" : ' tabindex="-1" autofocus'}>Bot settings</h2>
+      <button type="button" class="bot-settings-close ui-button ui-glass ui-icon" data-close-settings aria-label="Close bot settings"${access.family ? " autofocus" : ""}>${closeIcon}</button>
+    </header>`;
+  dialog.querySelector("[data-close-settings]").onclick = () => dialog.close();
+  dialog.onclose = () => {
+    dialog.remove();
+    if (opener.isConnected) opener.focus({ preventScroll: true });
+  };
+  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+
+  function showDialog() {
+    opener.closest("#app").append(dialog);
+    dialog.showModal();
+  }
+
+  if (!access.family) {
+    renderOwnerSignIn(dialog, access);
+    showDialog();
+    return;
+  }
+
+  dialog.insertAdjacentHTML("beforeend", `
     <nav class="bot-settings-tabs" aria-label="Bot settings sections">
       <button type="button" data-settings-tab="requirements" aria-pressed="true">Search requirements</button>
       <button type="button" data-settings-tab="connection" aria-pressed="false">Connect a bot</button>
@@ -120,7 +164,7 @@ export function openBotSettings(opener) {
         <p class="bot-settings-status" data-requirement-status role="status"></p>
       </section>
       <section data-settings-panel="connection" hidden><p class="bot-settings-muted">Loading connection instructions…</p></section>
-    </div>`;
+    </div>`);
 
   const editButton = dialog.querySelector("[data-edit-requirements]");
   const list = dialog.querySelector("[data-requirement-list]");
@@ -155,13 +199,6 @@ export function openBotSettings(opener) {
     saveStatus.textContent = "";
     (rows.querySelector("input") || form.querySelector("[data-add-requirement]")).focus();
   }
-
-  dialog.querySelector("[data-close-settings]").onclick = () => dialog.close();
-  dialog.onclose = () => {
-    dialog.remove();
-    if (opener.isConnected) opener.focus({ preventScroll: true });
-  };
-  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
 
   dialog.querySelectorAll("[data-settings-tab]").forEach(button => {
     button.onclick = () => {
@@ -214,8 +251,7 @@ export function openBotSettings(opener) {
     }
   };
 
-  opener.closest("#app").append(dialog);
-  dialog.showModal();
+  showDialog();
   fetch("/api/integration").then(async response => {
     if (!response.ok) throw new Error();
     return response.json();

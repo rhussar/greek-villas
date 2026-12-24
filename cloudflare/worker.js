@@ -1,41 +1,94 @@
 import { DurableObject } from "cloudflare:workers";
+import { viewerAccess } from "../server/access.js";
 import { handleApi } from "../server/router.js";
 import { listingKey } from "../server/listing-requests.js";
+import { propertyPageSlug, renderPropertyPage } from "../server/property-page.js";
+import { readLimitedText } from "../server/request-body.js";
 import { withDatabase } from "./database.js";
+import { ENTRY_ASSETS, familyEntry, isFamilyPage, ownerSignInUrl, signInDestination } from "./family-entry.js";
 import { validSecret } from "./platform.js";
 import { schema } from "./schema.js";
 
 const MAX_IMAGE_BYTES = 1_850_000;
 const stage = "production";
 
-function ownerForm(message = "", status = 200) {
+async function sendFamilyAccessRequest(env, { name, phone, path }) {
+  const site = "https://greek-villas.ronanhussar.workers.dev";
+  const text = [
+    "Someone requested access to Greek Villas.",
+    `Name: ${name}`,
+    `Phone: ${phone}`,
+    path && `Shared house: ${site}${path}`,
+    path ? "Open the shared house above and choose Family profiles → Invite family. The link will open this house."
+      : "Open Family profiles → Invite family.",
+    "Choose their existing profile if they’re returning. Copy the link and text it to this number.",
+    site,
+  ].filter(Boolean).join("\n\n");
+  await env.EMAIL.send({
+    from: { email: "access@greek-villas.ronanhussar.com", name: "Greek Villas" },
+    to: env.GREEK_VILLAS_ACCESS_EMAIL,
+    subject: "Greek Villas access request",
+    text,
+  });
+}
+
+function secured(upstream) {
+  const response = new Response(upstream.body, upstream);
+  const headers = response.headers;
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("x-frame-options", "SAMEORIGIN");
+  headers.set("x-robots-tag", "noindex");
+  headers.set("strict-transport-security", "max-age=31536000");
+  if (!headers.has("referrer-policy")) headers.set("referrer-policy", "no-referrer");
+  headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
+  if (!headers.has("cache-control")) headers.set("cache-control", "private, no-store");
+  if (!headers.has("content-security-policy")) {
+    headers.set("content-security-policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  }
+  return response;
+}
+
+async function canBrowse(request) {
+  const access = await viewerAccess(request);
+  return access.family || access.scout;
+}
+
+function ownerForm(destination, message = "", status = 200) {
   return new Response(`<!doctype html>
     <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
     <title>Family owner sign-in</title>
     <main><h1>Family owner sign-in</h1>
     <p>${message}</p>
-    <form method="post"><label>Owner key <input name="key" type="password" autocomplete="off" required></label>
-    <button type="submit">Sign in</button></form><p><a href="/">Back to Greek Villas</a></p></main></html>`,
-  { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
+    <form method="post" action="${ownerSignInUrl(destination)}"><label>Owner key <input name="key" type="password" autocomplete="off" required></label>
+    <button type="submit">Sign in</button></form><p><a href="${destination}">Back to Greek Villas</a></p></main></html>`,
+  { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "same-origin",
     "content-security-policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'" } });
 }
 
-async function ownerSession(request, origin) {
-  if (request.method === "GET") return ownerForm();
-  if (request.method !== "POST" || request.headers.get("origin") !== origin ||
-      !request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") ||
-      Number(request.headers.get("content-length")) > 4096) return ownerForm("Reload the page and try again.", 403);
-  const body = await request.text();
-  if (body.length > 4096) return ownerForm("The owner key is too long.", 413);
+async function ownerSession(request, url, ownerToken) {
+  const destination = signInDestination(url.searchParams.get("return_to"));
+  if (request.method === "GET") return ownerForm(destination);
+  if (request.method !== "POST" || request.headers.get("origin") !== url.origin ||
+      !request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded")) {
+    return ownerForm(destination, "Reload the page and try again.", 403);
+  }
+  let body;
+  try {
+    body = await readLimitedText(request, 4096);
+  } catch (error) {
+    if (error.status === 413) return ownerForm(destination, "The owner key is too long.", 413);
+    throw error;
+  }
   const key = new URLSearchParams(body).get("key")?.trim();
+  if (!validSecret(key, ownerToken)) return ownerForm(destination, "The owner key was not accepted.", 403);
   const response = await handleApi(new Request(new URL("/api/owner-session", request.url), {
     method: "POST",
-    headers: { "content-type": "application/json", "x-greek-villas-owner-key": key || "" },
+    headers: { "content-type": "application/json", "x-greek-villas-owner-key": key },
     body: "{}",
   }));
-  if (!response.ok) return ownerForm("The owner key was not accepted.", 403);
+  if (!response.ok) return ownerForm(destination, "The owner key was not accepted.", 403);
   return new Response(null, { status: 303, headers: {
-    location: "/", "set-cookie": response.headers.get("set-cookie"), "cache-control": "no-store",
+    location: destination, "set-cookie": response.headers.get("set-cookie"), "cache-control": "no-store",
   } });
 }
 
@@ -106,6 +159,10 @@ export class Lookbook extends DurableObject {
     ctx.storage.sql.exec(schema);
   }
 
+  canBrowse(request) {
+    return withDatabase(this.ctx.storage, () => canBrowse(request));
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/_migration/")) {
@@ -118,16 +175,49 @@ export class Lookbook extends DurableObject {
         return Response.json({ error: "The imported data failed validation." }, { status: 422 });
       }
     }
-    return withDatabase(this.ctx.storage, () => url.pathname === "/owner" ? ownerSession(request, url.origin) : handleApi(request));
+    return withDatabase(this.ctx.storage, async () => {
+      if (url.pathname === "/owner") return ownerSession(request, url, this.env.GREEK_VILLAS_OWNER_TOKEN);
+      const slug = propertyPageSlug(request, url.pathname);
+      if (slug) {
+        if (!await canBrowse(request)) return familyEntry(request);
+        return renderPropertyPage(request, slug, this.env.ASSETS.fetch(new Request(new URL("/", url))));
+      }
+      const response = await handleApi(request, {
+        requireFamilyAccess: true,
+        notifyFamilyAccess: details => sendFamilyAccessRequest(this.env, details),
+      });
+      if (!response.headers.get("content-type")?.startsWith("image/")) return response;
+      const image = new Response(response.body, response);
+      image.headers.set("cache-control", "private, no-store");
+      return image;
+    });
   }
 }
 
 export default {
-  fetch(request, env) {
+  async fetch(request, env) {
     const { pathname } = new URL(request.url);
-    if (pathname.startsWith("/api/") || pathname.startsWith("/_migration/") || pathname === "/owner") {
-      return env.LOOKBOOK.getByName("primary").fetch(request);
+    const lookbook = env.LOOKBOOK.getByName("primary");
+    if (pathname.startsWith("/api/") || pathname.startsWith("/_migration/") || pathname === "/owner" ||
+        propertyPageSlug(request, pathname)) {
+      return secured(await lookbook.fetch(request));
     }
-    return env.ASSETS.fetch(request);
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return secured(new Response(null, { status: 405 }));
+    }
+    if (ENTRY_ASSETS.has(pathname)) return env.ASSETS.fetch(request);
+    const hasCredentials = ["cookie", "x-ingest-token", "authorization", "x-greek-villas-owner-key"]
+      .some(name => request.headers.has(name));
+    if (!hasCredentials || !await lookbook.canBrowse(request)) {
+      const page = isFamilyPage(pathname);
+      return secured(page ? familyEntry(request) : new Response(null, { status: 404 }));
+    }
+    const upstream = await env.ASSETS.fetch(request);
+    const asset = new Response(upstream.body, upstream);
+    let cacheControl = "private, no-store";
+    if (asset.status === 200 && pathname.startsWith("/assets/")) cacheControl = "private, max-age=31536000, immutable";
+    else if (asset.status < 400 && asset.headers.has("etag")) cacheControl = "private, no-cache";
+    asset.headers.set("cache-control", cacheControl);
+    return asset;
   },
 };

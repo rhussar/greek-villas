@@ -30,12 +30,11 @@ function homeMarker(property, area) {
   return L.divIcon({ html: badge, className: "coastal-home", iconSize: [0, 0] });
 }
 
-function landmarkCard(place, category) {
+function landmarkCard(place) {
   const popup = L.DomUtil.create("div", "coastal-place-popup");
   const header = L.DomUtil.create("div", "coastal-popup-header", popup);
   header.innerHTML = landmarkIcon(place.kind);
-  const heading = L.DomUtil.create("div", "", header);
-  const title = L.DomUtil.create("h3", "coastal-popup-title", heading);
+  const title = L.DomUtil.create("h3", "coastal-popup-title", header);
   const link = L.DomUtil.create("a", "coastal-place-link", title);
   const query = new URLSearchParams({ api: "1", query: `${place.lat},${place.lng}` });
   link.href = `https://www.google.com/maps/search/?${query}`;
@@ -46,7 +45,6 @@ function landmarkCard(place, category) {
   const tooltip = L.DomUtil.create("span", "coastal-place-tooltip", title);
   tooltip.setAttribute("aria-hidden", "true");
   tooltip.textContent = "See on Google Maps";
-  if (category) L.DomUtil.create("span", "coastal-popup-category", heading).textContent = category;
   return popup;
 }
 
@@ -66,7 +64,7 @@ function landmark(map, place, routes, key) {
   const markerEl = marker.getElement();
   markerEl.setAttribute("aria-label", title);
   markerEl.setAttribute("aria-expanded", "false");
-  const isOpen = routes.bind(marker, landmarkCard(place, category), key);
+  const isOpen = routes.bind(marker, landmarkCard(place), key);
   return { marker, label, preferred: place.labelDir, isOpen };
 }
 
@@ -143,11 +141,8 @@ export function renderMap(container, property, landmarks, { routePanel, nearby: 
     zIndexOffset: 1000, interactive: false, keyboard: false,
   }).addTo(map);
   const places = [];
-  const zoom = L.control.zoom({ position: "bottomright" }).addTo(map);
-  zoom.getContainer().querySelectorAll("a").forEach(link => {
-    link.classList.add("ui-button", "ui-glass", "ui-overlay");
-  });
-  const recenter = L.control({ position: "bottomright" });
+  const zoom = L.control.zoom();
+  const recenter = L.control();
   recenter.onAdd = () => {
     const button = L.DomUtil.create("button", "coastal-reset ui-button ui-glass ui-overlay");
     button.type = "button";
@@ -159,14 +154,30 @@ export function renderMap(container, property, landmarks, { routePanel, nearby: 
     button.addEventListener("click", reset);
     return button;
   };
-  recenter.addTo(map);
   const named = new Set([property.area, area, ...nearby.map(place => place.shortName || place.name)]);
   let nearbyMarkers = [];
   const refresh = addCoastalMap(map, (frame, occupied, fits) => {
-    if (!routePanel.hidden) occupied.push(routePanel.getBoundingClientRect());
+    if (!routePanel.hidden) {
+      const panelBounds = routePanel.getBoundingClientRect();
+      if (panelBounds.top < frame.bottom) occupied.push(panelBounds);
+    }
     arrangeLandmarks(home, [...nearbyMarkers, ...places], frame, occupied, fits);
   }, named);
-  const routes = createRoutePanel(map, routePanel, { slug: property.slug, origin, onChange: refresh });
+  const mobileMap = matchMedia("(max-width: 640px)");
+  const placeControls = () => {
+    const position = mobileMap.matches ? "topright" : "bottomright";
+    // Leaflet appends top controls and prepends bottom controls.
+    const controls = mobileMap.matches ? [recenter, zoom] : [zoom, recenter];
+    for (const control of controls) control.remove().setPosition(position).addTo(map);
+    zoom.getContainer().querySelectorAll("a").forEach(link => {
+      link.classList.add("ui-button", "ui-glass", "ui-overlay");
+    });
+    refresh();
+  };
+  placeControls();
+  mobileMap.addEventListener("change", placeControls);
+  map.once("unload", () => mobileMap.removeEventListener("change", placeControls));
+  const routes = createRoutePanel(map, routePanel, { slug: property.slug, onChange: refresh });
 
   places.push(...nearby.map(place => landmark(map, place, routes, place.routeKey)));
 

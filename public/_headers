@@ -2,3 +2,19 @@
   X-Robots-Tag: noindex
   X-Frame-Options: SAMEORIGIN
   X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; img-src 'self' data: https://tile.openstreetmap.de; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; base-uri 'none'; form-action 'self'; frame-ancestors 'self'
+
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/photos/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+
+/photo-variants/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400

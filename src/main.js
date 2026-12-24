@@ -1,3 +1,6 @@
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/stix-two-text/400.css";
 import "./styles.css";
 import { hasCoordinates, pointInPolygon, readCoordinates } from "./geo.js";
 import { escapeHtml } from "./html.js";
@@ -5,7 +8,7 @@ import { mapLegendHtml } from "./map-legend.js";
 import { avatar, openProfiles, profileButton, selectedProfile, openFamilyAccess, invitationFromLocation } from "./profiles.js";
 import { createLightbox } from "./lightbox.js";
 import { photoAiLabelHtml, photoCaptionHtml, photoCaptionText, photoOpenLabel } from "./photo-captions.js";
-import { BLUEPRINT_SIZES, GALLERY_SIZES, PREVIEW_SIZES, photoSrcset, responsivePhotoAttrs } from "./photo-sizes.js";
+import { BLUEPRINT_SIZES, DETAIL_HERO_SIZES, GALLERY_SIZES, PREVIEW_SIZES, photoSrcset, responsivePhotoAttrs } from "./photo-sizes.js";
 import { listingContact } from "./data/agency-contacts.js";
 import { openBotSettings } from "./bot-settings.js";
 import { bindCurrencyPrices, currencyPriceHtml } from "./currency-price.js";
@@ -116,11 +119,11 @@ function header(onMap = false) {
       <h1><a class="site-title" href="/" data-link>${escapeHtml(data.title)}</a></h1>
       <div class="header-controls">
         <div class="view-switch ui-glass ui-overlay" role="group" aria-label="Home view">
-          <a class="ui-button ${onMap ? "ui-quiet" : "ui-primary"}" href="/${query}" data-link ${onMap ? "" : 'aria-current="page"'}>
+          <a class="ui-button ui-quiet" href="/${query}" data-link ${onMap ? "" : 'aria-current="page"'}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>
             List
           </a>
-          <a class="ui-button ${onMap ? "ui-primary" : "ui-quiet"}" href="/map${query}" data-link ${onMap ? 'aria-current="page"' : ""}>
+          <a class="ui-button ui-quiet" href="/map${query}" data-link ${onMap ? 'aria-current="page"' : ""}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg>
             Map
           </a>
@@ -135,14 +138,13 @@ function header(onMap = false) {
 function familyControl() {
   return data.access.family
     ? profileButton(currentProfile)
-    : '<button class="family-access-control ui-button ui-glass" type="button" data-family-access>Family access</button>';
+    : '<button class="family-access-control ui-button ui-glass" type="button" data-family-access>Sign in</button>';
 }
 
 function footer() {
-  if (!data.access.family) return "";
   return `
     <footer class="site-footer">
-      <button class="connect-bot ui-button ui-quiet" type="button" data-bot-settings>Bot settings</button>
+      <button class="connect-bot ui-button ui-quiet" type="button" data-bot-settings aria-haspopup="dialog">Bot settings</button>
     </footer>
   `;
 }
@@ -246,7 +248,7 @@ function openComment(button) {
     <form>
       <p>${escapeHtml(propertyBySlug(slug).title)}</p>
       <label id="comment-prompt" for="comment-text">${vote === "like" ? "What did you like?" : "What didn’t work for you?"}</label>
-      <textarea id="comment-text" maxlength="500" rows="3" autocapitalize="sentences" autofocus placeholder="Add a comment for the family"></textarea>
+      <textarea id="comment-text" maxlength="500" rows="3" autocapitalize="sentences" autofocus placeholder="Add a comment"></textarea>
       <p role="alert"></p>
       <div><button type="button" class="ui-button ui-quiet">Cancel</button><button type="submit" class="ui-button ui-primary" disabled>Save</button></div>
     </form>`;
@@ -784,6 +786,27 @@ function bindPropertyMap(mapEl, property) {
   }
 }
 
+async function shareProperty(property, status) {
+  const url = new URL(`/property/${property.slug}`, location.origin).href;
+  if (navigator.share) {
+    try {
+      await navigator.share({ url });
+      return;
+    } catch (error) {
+      if (error.name === "AbortError") return;
+    }
+  }
+
+  try {
+    await navigator.clipboard.writeText(url);
+    status.textContent = "Link copied";
+    clearTimeout(status.copyTimeout);
+    status.copyTimeout = setTimeout(() => { status.textContent = ""; }, 3000);
+  } catch {
+    window.prompt("Copy this home’s link", url);
+  }
+}
+
 function renderProperty(property) {
   const backLabel = history.state?.shortlist?.startsWith("/map") ? "Back to map" : "Back to shortlist";
   const contact = listingContact(property);
@@ -809,7 +832,15 @@ function renderProperty(property) {
       <a class="detail-btn detail-back ui-button ui-glass ui-overlay" href="${escapeHtml(history.state?.shortlist || "/")}" data-link aria-label="${backLabel}" title="${backLabel}"></a>
       <div class="detail-actions">
         ${voteButtons(property.slug, "detail-btn")}
-        ${familyControl()}
+        <div class="share-home">
+          <button type="button" class="detail-btn ui-button ui-glass ui-overlay" data-share-home aria-label="Share home" title="Share home">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/>
+            </svg>
+          </button>
+          <output class="share-status ui-glass ui-overlay" data-share-status></output>
+        </div>
+        ${data.access.admin ? profileButton(currentProfile) : ""}
       </div>
     </div>
     <article>
@@ -817,7 +848,7 @@ function renderProperty(property) {
         <img
           class="hero-photo"
           fetchpriority="high"
-          ${responsivePhotoAttrs(hero, "100vw")}
+          ${responsivePhotoAttrs(hero, DETAIL_HERO_SIZES)}
           width="${hero.width || ""}"
           height="${hero.height || ""}"
           alt="${escapeHtml(photoCaptionText(hero))}"
@@ -889,14 +920,17 @@ function renderProperty(property) {
 
   bindPropertyMap(document.getElementById("map"), property);
 
+  const shareControl = app.querySelector(".share-home");
+  const shareStatus = shareControl.querySelector("[data-share-status]");
+  shareControl.querySelector("[data-share-home]").addEventListener("click", () => shareProperty(property, shareStatus));
   app.querySelectorAll("[data-photo]").forEach((button) => {
     button.addEventListener("click", () => {
-      lightbox.open(property.photos, Number(button.dataset.photo));
+      lightbox.open(property.photos, Number(button.dataset.photo), shareControl);
     });
   });
   app.querySelectorAll("[data-blueprint]").forEach((button) => {
     button.addEventListener("click", () => {
-      lightbox.open(property.blueprints, Number(button.dataset.blueprint));
+      lightbox.open(property.blueprints, Number(button.dataset.blueprint), shareControl);
     });
   });
 }
@@ -997,7 +1031,7 @@ bindHomeFilter(id => {
 
 document.addEventListener("click", (event) => {
   if (event.target.closest("[data-family-access]")) {
-    openFamilyAccess(data.access, pendingInvitation);
+    openFamilyAccess(pendingInvitation);
     return;
   }
   const profileControl = event.target.closest(".profile-button");
@@ -1007,7 +1041,7 @@ document.addEventListener("click", (event) => {
       profileControl.disabled = false;
       const opener = app.querySelector(".profile-button");
       if (opener && !app.querySelector("dialog.profiles")) {
-        openProfiles(data.profiles, currentProfile, switchProfile, data.access, opener);
+        openProfiles(data.profiles, currentProfile, switchProfile, data.access, opener, data.properties);
       }
     });
     return;
@@ -1025,7 +1059,7 @@ document.addEventListener("click", (event) => {
 
   const settings = event.target.closest("[data-bot-settings]");
   if (settings) {
-    openBotSettings(settings);
+    openBotSettings(settings, data.access);
     return;
   }
 
@@ -1167,7 +1201,7 @@ async function boot() {
     window.setInterval(refreshFamily, 30000);
     render();
     pendingInvitation = invitationFromLocation() || undefined;
-    if (pendingInvitation && !data.access.family) openFamilyAccess(data.access, pendingInvitation);
+    if (pendingInvitation && !data.access.family) openFamilyAccess(pendingInvitation);
   } catch {
     app.innerHTML = `<p class="empty">The shortlist could not be loaded.</p>`;
   }

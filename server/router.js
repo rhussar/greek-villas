@@ -1,4 +1,5 @@
-import { viewerAccess, configuredIngestTokens, createFamilyInvite, redeemFamilyInvite, signOutFamily, createOwnerSession } from "./access.js";
+import { viewerAccess, configuredIngestTokens, createFamilyInvite, activeFamilyInvites, revokeFamilyInvite, familyInviteRecipients, redeemFamilyInvite, signOutFamily, createOwnerSession } from "./access.js";
+import { requestFamilyAccess } from "./family-access-requests.js";
 import { integrationAuth, integrationNote, ownerSignIn, readBotAvatar } from "#lookbook-platform";
 import { profilesFor, publicProfile, saveProfile, profilePhoto } from "./profiles.js";
 import { sql, transaction } from "#lookbook-db";
@@ -9,6 +10,7 @@ import { getEurUsdRate } from "./exchange-rate.js";
 import { priceLabel, specLine } from "./format.js";
 import { getNearby, normalizeNearbyOverride } from "./nearby.js";
 import { getNearbyRoutes } from "./nearby-routes.js";
+import { readLimitedText } from "./request-body.js";
 
 const MAX_BODY_BYTES = 4_000_000;
 const MAX_PHOTOS = 40;
@@ -147,11 +149,8 @@ function normalizeMap(body) {
   };
 }
 
-async function readBody(request) {
-  const raw = await request.text();
-  if (Buffer.byteLength(raw) > MAX_BODY_BYTES) {
-    throw Object.assign(new Error("request body is too large"), { status: 413 });
-  }
+async function readBody(request, maxBytes = MAX_BODY_BYTES) {
+  const raw = await readLimitedText(request, maxBytes);
   if (!raw) return {};
   try {
     const body = JSON.parse(raw);
@@ -169,16 +168,18 @@ async function listLandmarks() {
   return landmarks;
 }
 
-async function reactionMap(stage, slug = null) {
+async function reactionMap(stage, slug, ownerSub) {
   const rows = await sql(
     `select r.slug, r.reaction, r.comment, p.id, p.name, p.photo_id, p.color_index
      from reactions r join profiles p on p.stage = r.stage and p.id = r.profile_id
-     where r.stage = $1 and ($2::text is null or r.slug = $2)
-     order by p.created_at, p.id`, [stage, slug]);
+     where r.stage = $1 and ($2::text is null or r.slug = $2) and ($3::text is null or p.owner_sub = $3)
+     order by p.created_at, p.id`, [stage, slug, ownerSub]);
   const map = new Map();
   for (const row of rows) {
     if (!map.has(row.slug)) map.set(row.slug, []);
-    map.get(row.slug).push({ profile: publicProfile(row), reaction: row.reaction, comment: row.comment });
+    const vote = { reaction: row.reaction, comment: row.comment };
+    if (ownerSub !== null) vote.profile = publicProfile(row);
+    map.get(row.slug).push(vote);
   }
   return map;
 }
@@ -206,20 +207,20 @@ function galleryProperty(payload) {
   return Object.fromEntries(fields.filter(field => Object.hasOwn(property, field)).map(field => [field, property[field]]));
 }
 
-async function getProperties(stage, privateFeedback = true) {
+async function getProperties(stage, privateFeedback, ownerSub) {
   const [rows, reactions] = await Promise.all([
     sql("select payload from properties order by sort_order nulls last, created_at asc, slug asc"),
-    privateFeedback ? reactionMap(stage) : null,
+    privateFeedback ? reactionMap(stage, null, ownerSub) : null,
   ]);
   if (!privateFeedback) return rows.map(row => galleryProperty(row.payload));
   return rows.map(row => withReactions(publicProperty(row.payload), reactions.get(row.payload.slug)));
 }
 
-async function getProperty(slug, stage, privateFeedback = true) {
+async function getProperty(slug, stage, privateFeedback, ownerSub) {
   const [row] = await sql("select payload from properties where slug = $1", [slug]);
   if (!row) return null;
   if (!privateFeedback) return galleryProperty(row.payload);
-  return withReactions(publicProperty(row.payload), (await reactionMap(stage, slug)).get(slug));
+  return withReactions(publicProperty(row.payload), (await reactionMap(stage, slug, ownerSub)).get(slug));
 }
 
 function searchGuidance(properties) {
@@ -229,7 +230,7 @@ function searchGuidance(properties) {
     const examples = home.likes && home.dislikes ? groups.mixed : home.likes ? groups.similarTo : groups.avoid;
     examples.push({
       slug: home.slug, title: home.title, listingUrl: home.listingUrl, comment: home.comment,
-      votes: home.votes.map(({ profile, reaction, comment }) => ({ name: profile.name, reaction, comment })),
+      votes: home.votes.map(({ profile, reaction, comment }) => ({ name: profile?.name, reaction, comment })),
       island: home.island, area: home.area, priceEur: home.priceEur,
       bedrooms: home.bedrooms, bathrooms: home.bathrooms,
       interiorSqm: home.interiorSqm, plotSqm: home.plotSqm,
@@ -573,7 +574,7 @@ function validMutationOrigin(request, url) {
     && /^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") || "");
 }
 
-export async function handleApi(request) {
+export async function handleApi(request, { requireFamilyAccess = false, notifyFamilyAccess, previewNotifications = false } = {}) {
   try {
     const url = new URL(request.url);
     const parts = url.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
@@ -582,9 +583,15 @@ export async function handleApi(request) {
       return json({ error: "Send a same-origin JSON request." }, 403);
     }
 
-    const access = await viewerAccess(request);
+    const access = await viewerAccess(request, { requireFamilyAccess });
     const { identity, stage, family, scout, admin, sessionToken } = access;
     const privateFeedback = family || scout;
+    const feedbackOwner = family ? identity.sub : null;
+    const joining = request.method === "POST" && parts.length === 2 &&
+      ["family-access", "family-access-request", "owner-session"].includes(parts[1]);
+    if (requireFamilyAccess && !privateFeedback && !joining) {
+      return json({ error: "Open a family link to access Greek Villas." }, 401);
+    }
 
     if (request.method === "GET" && parts[1] === "bot-avatar" && parts.length === 2) {
       if (!family) return denied(access);
@@ -596,17 +603,33 @@ export async function handleApi(request) {
     }
 
     if (request.method === "POST" && parts[1] === "owner-session" && parts.length === 2) {
-      if (!admin) return denied(access);
+      if (!access.ownerIdentity) return denied(access);
       const session = await createOwnerSession(access);
       const response = json({ ok: true });
       response.headers.set("set-cookie", session);
       return response;
     }
 
-    if (request.method === "POST" && parts[1] === "family-invites" && parts.length === 2) {
+    if (request.method === "POST" && ["family-invites", "family-link"].includes(parts[1]) && parts.length === 2) {
       if (!admin) return denied(access);
       const body = await readBody(request);
       return json(await createFamilyInvite(access, body.profileId), 201);
+    }
+
+    if (request.method === "GET" && parts[1] === "family-invites" && parts.length === 2) {
+      if (!admin) return denied(access);
+      return json({ recipients: await familyInviteRecipients(access), invites: await activeFamilyInvites(access) });
+    }
+
+    if (request.method === "POST" && parts[1] === "family-invites" && parts[2] === "revoke" && parts.length === 3) {
+      if (!admin) return denied(access);
+      await revokeFamilyInvite(access, (await readBody(request)).id);
+      return json({ revoked: true });
+    }
+
+    if (request.method === "POST" && parts[1] === "family-access-request" && parts.length === 2) {
+      await requestFamilyAccess(stage, await readBody(request, 2048), notifyFamilyAccess);
+      return json({ requested: true, preview: previewNotifications }, 202);
     }
 
     if (request.method === "POST" && parts[1] === "family-access" && parts.length === 2) {
@@ -654,10 +677,10 @@ export async function handleApi(request) {
     if (parts[1] === "profiles") {
       if (!family) return denied(access);
       if (request.method === "GET" && parts.length === 2 && url.searchParams.has("photo")) {
-        return await profilePhoto(stage, url.searchParams.get("photo"));
+        return await profilePhoto(identity, stage, url.searchParams.get("photo"));
       }
       if (request.method === "GET" && parts[2] === "photo" && parts.length === 4) {
-        return await profilePhoto(stage, parts[3]);
+        return await profilePhoto(identity, stage, parts[3]);
       }
       if (request.method === "POST" && parts.length === 2) {
         const profile = await saveProfile(identity, stage, await readBody(request));
@@ -667,13 +690,17 @@ export async function handleApi(request) {
 
     if (request.method === "GET" && parts[1] === "properties" && parts.length === 2 && !url.searchParams.has("slug")) {
       const [properties, landmarks, profiles] = await Promise.all([
-        getProperties(stage, privateFeedback),
+        getProperties(stage, privateFeedback, feedbackOwner),
         listLandmarks(),
         family ? profilesFor(identity, stage) : [],
       ]);
       const gallery = {
         title: "Greece House Scout",
-        access: { family, admin, signedIn: identity.verified && identity.kind === "person", familySession: Boolean(sessionToken), ownerSignIn },
+        access: {
+          family, admin, signedIn: identity.verified && identity.kind === "person",
+          familySession: Boolean(sessionToken), ownerSignIn,
+          ownerCanSignIn: !family && Boolean(access.ownerIdentity),
+        },
         properties,
         landmarks,
       };
@@ -704,7 +731,7 @@ export async function handleApi(request) {
         return json(await getNearby(row.payload, { refresh: url.searchParams.get("refresh") === "1" }));
       }
       if (slug && (parts.length === 2 || parts.length === 3)) {
-        const property = await getProperty(slug, stage, privateFeedback);
+        const property = await getProperty(slug, stage, privateFeedback, feedbackOwner);
         if (!property) return json({ error: "not found" }, 404);
         return json({ property, landmarks: await listLandmarks() });
       }
@@ -714,7 +741,7 @@ export async function handleApi(request) {
       const unauthorized = requireIngest(access);
       if (unauthorized) return unauthorized;
       const { property, status } = await upsertProperty(await readBody(request), identity, stage);
-      const saved = await getProperty(property.slug, stage);
+      const saved = await getProperty(property.slug, stage, true, feedbackOwner);
       return json({
         ok: true,
         status,
@@ -749,13 +776,13 @@ export async function handleApi(request) {
       const profileId = request.headers.get("x-family-profile") ?? profiles.find(p => p.canManage)?.id;
       if (!profiles.some(p => p.id === profileId && p.canManage)) return json({ error: "Profile unavailable." }, 403);
       const saved = await setReaction(slug, stage, profileId, reaction, body.comment, identity);
-      const votes = (await reactionMap(stage, slug)).get(slug);
+      const votes = (await reactionMap(stage, slug, identity.sub)).get(slug);
       return json({ ...withReactions({ slug }, votes), ...saved });
     }
 
     if (request.method === "GET" && parts[1] === "feedback" && parts.length === 2) {
       if (!privateFeedback) return denied(access);
-      const properties = await getProperties(stage);
+      const properties = await getProperties(stage, true, feedbackOwner);
       return json({
         botSettings: await getBotSettings(stage),
         searchInstructions: SEARCH_INSTRUCTIONS,
@@ -786,14 +813,12 @@ export async function handleApi(request) {
     if (request.method === "GET" && parts[1] === "media" && (parts.length === 2 || parts.length === 3)) {
       const id = parts.length === 3 ? decodeURIComponent(parts[2]) : url.searchParams.get("id") || "";
       if (!/^[a-z0-9-]+$/.test(id)) return json({ error: "not found" }, 404);
-      if (!privateFeedback) {
-        const [publishedPhoto] = await sql(
-          `select 1 from properties where payload->'photos' @> $1::jsonb or payload->'blueprints' @> $1::jsonb
-           or payload->'photos' @> $2::jsonb or payload->'blueprints' @> $2::jsonb limit 1`,
-          [JSON.stringify([{ src: `/api/media?id=${id}` }]), JSON.stringify([{ src: `/api/media/${id}` }])],
-        );
-        if (!publishedPhoto) return json({ error: "not found" }, 404);
-      }
+      const [publishedPhoto] = await sql(
+        `select 1 from properties where payload->'photos' @> $1::jsonb or payload->'blueprints' @> $1::jsonb
+         or payload->'photos' @> $2::jsonb or payload->'blueprints' @> $2::jsonb limit 1`,
+        [JSON.stringify([{ src: `/api/media?id=${id}` }]), JSON.stringify([{ src: `/api/media/${id}` }])],
+      );
+      if (!privateFeedback && !publishedPhoto) return json({ error: "not found" }, 404);
       const rows = await sql("select content_type, bytes from media where id = $1", [id]);
       if (!rows[0]) return json({ error: "not found" }, 404);
       const media = await responsiveMedia(rows[0], url.searchParams.get("w"));
@@ -801,7 +826,7 @@ export async function handleApi(request) {
         headers: {
           "content-type": media.content_type,
           "x-content-type-options": "nosniff",
-          "cache-control": "private, max-age=3600",
+          "cache-control": publishedPhoto ? "private, max-age=3600" : "private, no-store",
         },
       });
     }

@@ -13,9 +13,12 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/stix-two-text": "^5.3.1",
     "@mapbox/vector-tile": "^3.0.0",
     "ipaddr.js": "^2.5.0",
     "leaflet": "^1.9.4",
+    "libphonenumber-js": "1.13.19",
     "pbf": "^5.2.1",
     "pg": "^8.23.1",
     "saxes": "^6.0.0",

@@ -9,13 +9,15 @@ export default defineConfig({
     compatibilityFlags: ["global_fetch_strictly_public"],
     exports: { Lookbook: exports.durableObject({ storage: "sqlite" }) },
     assets: {
-      notFoundHandling: "single-page-application",
-      runWorkerFirst: ["/api/*", "/_migration/*", "/owner"],
+      notFoundHandling: "none",
+      runWorkerFirst: true,
     },
     env: {
       ASSETS: bindings.assets(),
       LOOKBOOK: bindings.durableObject({ worker: "greek-villas", exportName: "Lookbook" }),
       IMAGES: bindings.images(),
+      EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["access@greek-villas.ronanhussar.com"] }),
+      GREEK_VILLAS_ACCESS_EMAIL: bindings.secret(),
       GREEK_VILLAS_OWNER_TOKEN: bindings.secret(),
       GREEK_VILLAS_RONAN_BOT_TOKEN: bindings.secret(),
       GREEK_VILLAS_DAD_BOT_TOKEN: bindings.secret(),

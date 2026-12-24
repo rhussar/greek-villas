@@ -1,7 +1,13 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { Readable } from "node:stream";
+import { ENTRY_ASSETS, familyEntry, isFamilyPage } from "../cloudflare/family-entry.js";
+import { viewerAccess } from "./access.js";
 import { handleApi } from "./router.js";
+import { propertyPageSlug, renderPropertyPage } from "./property-page.js";
 
-async function readRequest(req) {
+function readRequest(req) {
   const host = req.headers.host || "127.0.0.1";
   const url = `http://${host}${req.url}`;
   const headers = new Headers();
@@ -9,9 +15,8 @@ async function readRequest(req) {
     if (value == null) continue;
     headers.set(key, Array.isArray(value) ? value.join(",") : value);
   }
-  const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
-  const body = chunks.length ? Buffer.concat(chunks) : undefined;
+  const body = req.method === "GET" || req.method === "HEAD" ? undefined :
+    Readable.toWeb(Readable.from(req.iterator({ destroyOnReturn: false })));
   return new Request(url, {
     method: req.method,
     headers,
@@ -29,17 +34,34 @@ async function writeResponse(res, response) {
   res.end(buffer);
 }
 
-function apiMiddleware() {
+function lookbookMiddleware(loadShell) {
   return async (req, res, next) => {
-    if (!req.url?.startsWith("/api/")) {
-      next();
-      return;
-    }
+    const pathname = req.url?.split("?")[0];
+    if (ENTRY_ASSETS.has(pathname) && ["GET", "HEAD"].includes(req.method)) return next();
     // PGlite requires exclusive access. Keep existing primary preview data in place.
     const port = req.socket.localPort;
     if (port) process.env.PGLITE_DIR ??= port === 4173 && existsSync(".pglite") ? ".pglite" : `.pglite-${port}`;
     try {
-      const response = await handleApi(await readRequest(req));
+      const request = readRequest(req);
+      if (!pathname.startsWith("/api/")) {
+        const slug = propertyPageSlug(req, pathname);
+        const access = await viewerAccess(request, { requireFamilyAccess: true });
+        if (!access.family && !access.scout) {
+          const page = slug || (["GET", "HEAD"].includes(req.method) && isFamilyPage(pathname));
+          return await writeResponse(res, page
+            ? familyEntry(request, { previewOwner: access.ownerIdentity?.simulated === true })
+            : new Response(null, { status: 404, headers: { "cache-control": "private, no-store" } }));
+        }
+        if (slug) return await writeResponse(res, await renderPropertyPage(request, slug, loadShell(req.url)));
+        res.setHeader("cache-control", "private, no-store");
+        return next();
+      }
+      const response = await handleApi(request, {
+        requireFamilyAccess: true,
+        notifyFamilyAccess: async () => {},
+        previewNotifications: true,
+      });
+      if (response.headers.get("content-type")?.startsWith("image/")) response.headers.set("cache-control", "private, no-store");
       await writeResponse(res, response);
     } catch (error) {
       res.statusCode = 500;
@@ -50,13 +72,18 @@ function apiMiddleware() {
 }
 
 export function lookbookApi() {
+  async function htmlShell(file, transform = html => html) {
+    const html = await transform(await readFile(file, "utf8"));
+    return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+  }
   return {
     name: "lookbook-api",
     configureServer(server) {
-      server.middlewares.use(apiMiddleware());
+      server.middlewares.use(lookbookMiddleware(url => htmlShell(resolve(server.config.root, "index.html"),
+        html => server.transformIndexHtml(url, html))));
     },
     configurePreviewServer(server) {
-      server.middlewares.use(apiMiddleware());
+      server.middlewares.use(lookbookMiddleware(() => htmlShell(resolve(server.config.root, server.config.build.outDir, "index.html"))));
     },
   };
 }

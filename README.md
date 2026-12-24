@@ -25,9 +25,11 @@ House pages show straight-line distances from the map pin to a kite beach, taver
 
 ## Family access
 
-Anyone can browse the published gallery. Family members can view and edit their own profiles and votes, and see shared family feedback. The administrator can create one-time invitation links in the profile menu and text them to family members. Links expire after 72 hours. Recipients can join with their name in any browser. A fresh invitation attached to an existing profile restores the same account on another device.
+Open your invitation and enter your name or continue as a guest. The site remembers your access in that browser.
 
-Configure `GREEK_VILLAS_ADMIN_IDENTITIES` with the owner's verified Grok user ID or email. Open the app as that owner while it is private to establish the owner's browser session before publishing. If the owner loses access to every signed-in browser, use the app dashboard to switch to private access, open the app as the owner and publish it again.
+Only the owner can open **Family profiles → Invite family**. Choose a new member or an existing profile, then copy the link. Start from a house to include it in the invitation. Each link admits one person, expires after 72 hours and can be revoked separately. Revoking a link leaves current sessions signed in.
+
+After signing out, reopen your unexpired invite in the same browser. For a different device or an expired link, ask the owner for an invite to your existing profile to keep your votes.
 
 ## Develop
 
@@ -36,6 +38,6 @@ npm install
 npm run dev
 ```
 
-The app runs at `http://127.0.0.1:4173`. Open `/map` to browse homes or draw an area to filter the list. Property pages live at `/property/<slug>`. Set an ingest secret in the environment to enable uploads.
+The app runs at `http://127.0.0.1:4173`. Choose **Owner sign-in** for the local test account. Open `/map` to browse homes or draw an area to filter the list. Property pages live at `/property/<slug>`. Set an ingest secret in the environment to enable uploads.
 
 Run `npm test` to verify feedback, concurrent ingestion, authentication, listing requests and media handling. Tests use isolated databases.

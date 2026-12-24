@@ -4,7 +4,7 @@ const MAX_ZOOM = 4;
 const DOUBLE_TAP_ZOOM = 2;
 const WHEEL_ZOOM_RATE = 0.0015;
 const KEYBOARD_ZOOM_STEP = 1.2;
-const FOOTER_GAP = 12;
+const PHOTO_GAP = 12;
 const FOOTER_BOTTOM_INSET = 18;
 
 export function createLightbox() {
@@ -34,12 +34,15 @@ export function createLightbox() {
   const counter = root.querySelector(".lightbox-counter");
   const footer = root.querySelector(".lightbox-footer");
   const caption = root.querySelector(".lightbox-caption");
+  const closeButton = root.querySelector(".lightbox-close");
 
   const previous = root.querySelector(".prev");
   const next = root.querySelector(".next");
   previous.addEventListener("click", () => show(index - 1));
   next.addEventListener("click", () => show(index + 1));
   let opener;
+  let shareControl;
+  let shareControlParent;
   let photos = [];
   let index = 0;
   let scale = 1;
@@ -48,6 +51,8 @@ export function createLightbox() {
   let fitScale = 1;
   let photoCenterY = 0;
   let footerBottomInset = FOOTER_BOTTOM_INSET;
+  let topCaptionHeight = 0;
+  let topCaptionInset = 0;
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
@@ -67,11 +72,17 @@ export function createLightbox() {
     image.style.transform = `translate(-50%, -50%) translate(${tx}px, ${ty}px) scale(${scale})`;
     if (footer.hidden && aiLabel.hidden) return;
     const photo = currentPhoto();
-    const photoBottom = photoCenterY + ty + photo.height * scale / 2;
+    const centerY = photoCenterY + ty;
+    const halfHeight = photo.height * scale / 2;
+    if (topCaptionHeight) {
+      const top = Math.max(topCaptionInset, centerY - halfHeight - PHOTO_GAP - topCaptionHeight);
+      caption.style.setProperty("--caption-top", `${top}px`);
+    }
+    const photoBottom = centerY + halfHeight;
     let bottomOffset = Math.max(0, stage.clientHeight - photoBottom);
-    if (!footer.hidden) {
-      const height = footer.offsetHeight;
-      const bottom = Math.max(footerBottomInset, stage.clientHeight - photoBottom - FOOTER_GAP - height);
+    const height = footer.offsetHeight;
+    if (height) {
+      const bottom = Math.max(footerBottomInset, stage.clientHeight - photoBottom - PHOTO_GAP - height);
       footer.style.bottom = `${bottom}px`;
       bottomOffset = Math.max(bottomOffset, bottom + height);
     }
@@ -92,10 +103,16 @@ export function createLightbox() {
     const vw = stage.clientWidth;
     const vh = stage.clientHeight;
     const pad = 20;
+    topCaptionHeight = getComputedStyle(caption).position === "fixed" ? caption.offsetHeight : 0;
+    const shareBottom = shareControl ? shareControl.offsetTop + shareControl.offsetHeight : 0;
+    topCaptionInset = Math.max(closeButton.offsetTop + closeButton.offsetHeight, shareBottom) + 8;
+    const topPad = topCaptionHeight ? topCaptionInset + topCaptionHeight + PHOTO_GAP : pad;
     footerBottomInset = FOOTER_BOTTOM_INSET + (parseFloat(getComputedStyle(root).paddingBottom) || 0);
-    const bottomPad = footer.hidden ? pad : footerBottomInset + FOOTER_GAP + footer.offsetHeight;
-    fitScale = Math.min((vw - pad * 2) / photo.width, Math.max(1, vh - pad - bottomPad) / photo.height);
-    photoCenterY = Math.min(vh / 2, vh - bottomPad - photo.height * fitScale / 2);
+    const footerHeight = footer.offsetHeight;
+    const bottomPad = footerHeight ? footerBottomInset + PHOTO_GAP + footerHeight : pad;
+    fitScale = Math.min((vw - pad * 2) / photo.width, Math.max(1, vh - topPad - bottomPad) / photo.height);
+    const halfHeight = photo.height * fitScale / 2;
+    photoCenterY = Math.max(topPad + halfHeight, Math.min(vh / 2, vh - bottomPad - halfHeight));
     image.style.top = `${photoCenterY}px`;
     image.style.width = `${photo.width}px`;
     image.style.height = `${photo.height}px`;
@@ -160,19 +177,28 @@ export function createLightbox() {
     else image.onload = resetView;
   }
 
-  function open(list, startIndex) {
+  function open(list, startIndex, share) {
     opener = document.activeElement;
     document.getElementById("app").inert = true;
+    if (share) {
+      shareControl = share;
+      shareControlParent = share.parentElement;
+      root.append(shareControl);
+    }
     previous.hidden = next.hidden = list.length < 2;
     photos = list;
     root.classList.add("is-open");
     document.body.style.overflow = "hidden";
     show(startIndex);
-    root.querySelector(".lightbox-close").focus();
+    closeButton.focus();
   }
 
   function close() {
     root.classList.remove("is-open");
+    if (shareControl) {
+      shareControlParent.append(shareControl);
+      shareControl = shareControlParent = undefined;
+    }
     document.body.style.overflow = "";
     image.removeAttribute("src");
     aiLabel.hidden = true;
@@ -188,7 +214,7 @@ export function createLightbox() {
     return scale > fitScale * 1.02;
   }
 
-  root.querySelector(".lightbox-close").addEventListener("click", close);
+  closeButton.addEventListener("click", close);
 
   stage.addEventListener(
     "wheel",

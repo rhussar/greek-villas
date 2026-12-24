@@ -5,6 +5,7 @@ import { PbfReader } from "pbf";
 const attribution = '<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
 const rasterUrl = "https://tile.openstreetmap.de/{z}/{x}/{y}.png";
 const tileSize = 512;
+const tileBleed = 2;
 const tileCache = new Map();
 const tileCacheLimit = 12 * 1024 * 1024;
 let tileCacheBytes = 0;
@@ -19,7 +20,8 @@ const land = {
 function drawTile(canvas, buffer, zoom) {
   const { layers } = new VectorTile(new PbfReader(new Uint8Array(buffer)));
   const ctx = canvas.getContext("2d");
-  ctx.scale(canvas.width / tileSize, canvas.height / tileSize);
+  const scale = (canvas.width - tileBleed) / tileSize;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = "#f3efe3";
   ctx.fillRect(0, 0, tileSize, tileSize);
   ctx.lineCap = ctx.lineJoin = "round";
@@ -204,13 +206,34 @@ async function drawRasterTile(canvas, coords, signal) {
   try {
     image.src = L.Util.template(rasterUrl, coords);
     await image.decode();
-    if (!signal.aborted) canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (!signal.aborted) {
+      const ctx = canvas.getContext("2d");
+      const size = canvas.width - tileBleed;
+      ctx.resetTransform();
+      ctx.drawImage(image, 0, 0, size, size);
+    }
   } finally {
     signal.removeEventListener("abort", abort);
   }
 }
 
+function bleedTileEdges(canvas) {
+  // Repeat the last row and column so fractional zoom cannot expose the map background.
+  const ctx = canvas.getContext("2d");
+  const size = canvas.width - tileBleed;
+  ctx.resetTransform();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(canvas, size - 1, 0, 1, size, size, 0, tileBleed, size);
+  ctx.drawImage(canvas, 0, size - 1, canvas.width, 1, 0, size, canvas.width, tileBleed);
+}
+
 const CoastalGrid = L.GridLayer.extend({
+  _initTile(tile) {
+    L.GridLayer.prototype._initTile.call(this, tile);
+    const size = tileSize * tile.width / (tile.width - tileBleed);
+    tile.style.width = tile.style.height = `${size}px`;
+  },
+
   _abortLoading() {
     // Mirror Leaflet's raster layer: keep finished tiles as coverage while cancelling obsolete requests.
     for (const [key, tile] of Object.entries(this._tiles)) {
@@ -256,7 +279,8 @@ async function addCoastalTiles(map, updateNames) {
     map.once("unload", () => map.off("zoomend", refreshNames));
     layer.createTile = ({ x, y, z }, done) => {
       const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = tileSize * Math.min(window.devicePixelRatio || 1, 2);
+      const pixels = Math.round(tileSize * Math.min(window.devicePixelRatio || 1, 2));
+      canvas.width = canvas.height = pixels + tileBleed;
       const coords = { x, y, z: z - 1 };
       const controller = new AbortController();
       const { signal } = controller;
@@ -271,6 +295,8 @@ async function addCoastalTiles(map, updateNames) {
         labels.set(canvas, { z, names: towns(places, x, y, z) });
       }).catch(() => {
         if (!signal.aborted) return drawRasterTile(canvas, coords, signal);
+      }).then(() => {
+        if (!signal.aborted) bleedTileEdges(canvas);
       }).then(() => finish(null), finish);
       return canvas;
     };

@@ -19,7 +19,7 @@ function distanceLabel(meters) {
 function routeDistance(route, checking) {
   if (route?.status === "ok") return distanceLabel(route.distanceMeters);
   if (route?.status === "no-route") return "No route";
-  return checking ? "Checking…" : "—";
+  return checking ? "Checking…" : "Unavailable";
 }
 
 function coveredRouteLength(points, rectangle) {
@@ -31,8 +31,9 @@ function coveredRouteLength(points, rectangle) {
   return length;
 }
 
-export function createRoutePanel(map, panel, { slug, origin, onChange }) {
+export function createRoutePanel(map, panel, { slug, onChange }) {
   const layout = panel.parentElement;
+  const overlaysMap = () => getComputedStyle(panel).position === "absolute";
   let active;
   let layer;
   let attributed = false;
@@ -53,7 +54,7 @@ export function createRoutePanel(map, panel, { slug, origin, onChange }) {
 
   function positionCard() {
     positionFrame = 0;
-    if (!active || !routePoints.length) return;
+    if (!active || !routePoints.length || !overlaysMap()) return;
     const size = map.getSize();
     const width = panel.offsetWidth;
     const height = panel.offsetHeight;
@@ -121,8 +122,6 @@ export function createRoutePanel(map, panel, { slug, origin, onChange }) {
     const choices = L.DomUtil.create("div", "coastal-route-choices", card);
     choices.setAttribute("role", "group");
     choices.setAttribute("aria-label", "Route from this home");
-    const straightLine = L.DomUtil.create("p", "coastal-route-straight-line", card);
-    straightLine.textContent = `${distanceLabel(origin.distanceTo(destination))} straight line`;
     const isOpen = () => active === markerEl;
     let mode = "walking";
     let routes;
@@ -145,7 +144,6 @@ export function createRoutePanel(map, panel, { slug, origin, onChange }) {
     });
 
     function refresh() {
-      straightLine.hidden = rows.every(({ id }) => routes?.[id]?.status === "ok");
       for (const { id, button, distance } of rows) {
         button.setAttribute("aria-pressed", String(id === mode));
         const label = routeDistance(routes?.[id], !routes || Boolean(request));
@@ -201,7 +199,7 @@ export function createRoutePanel(map, panel, { slug, origin, onChange }) {
       loadRoutes();
       refresh();
       onChange();
-      rows.find(row => row.id === mode).button.focus({ preventScroll: true });
+      rows.find(row => row.id === mode).button.focus({ preventScroll: overlaysMap() });
     }
 
     function toggle() {

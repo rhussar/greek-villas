@@ -1,0 +1,121 @@
+:root { color: #232823; background: #f9f9f7; font: 16px/1.5 system-ui, sans-serif; }
+body { margin: 0; padding: clamp(52px, 15vh, 120px) 24px 32px; }
+main { max-width: 380px; margin-inline: auto; }
+h1 { font: 400 clamp(2.25rem, 10vw, 3.25rem)/1.1 Georgia, serif; margin: 0 0 18px; }
+a { color: inherit; }
+form label, input, button { display: block; }
+[hidden] { display: none !important; }
+form label + label { margin-top: 12px; }
+input, button { font: inherit; min-height: 44px; box-sizing: border-box; border: 1px solid #747c72; }
+input { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 8px; }
+button { width: 100%; margin-top: 10px; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+button { border-color: #232823; color: #fff; background: #232823; }
+button:disabled { opacity: .65; cursor: default; }
+[role="alert"] { color: #9b312a; }
+:is([role="alert"], [role="status"]):empty { display: none; }
+
+.family-welcome {
+  box-sizing: border-box;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: max(80px, calc(env(safe-area-inset-bottom) + 56px)) 24px;
+  color: #142b3d;
+}
+.family-welcome main,
+.family-join-entry main {
+  box-sizing: border-box;
+  width: min(100%, 428px);
+  max-width: none;
+  padding: clamp(22px, 5vw, 34px);
+  border-radius: 22px;
+  background: #fafaf8;
+  box-shadow: 0 18px 54px rgb(11 24 35 / 25%);
+}
+.family-welcome h1 { font-size: clamp(2.125rem, 8vw, 2.75rem); margin-bottom: 12px; }
+.family-welcome #locked > p { margin: 0 0 20px; color: #4c5e6a; }
+.family-welcome input { border-color: #a8b4bc; background: #fff; color: inherit; }
+.family-welcome button { margin-top: 18px; border-color: #17568a; background: #17568a; }
+.family-welcome button:hover:enabled { background: #12476f; }
+.family-welcome main > p { margin: 14px 0 0; font-size: .875rem; text-align: center; }
+.family-welcome :focus-visible { outline: 2px solid #17568a; outline-offset: 3px; }
+.family-welcome .owner-entry {
+  position: absolute;
+  inset-inline-start: max(24px, env(safe-area-inset-left));
+  inset-block-end: max(20px, env(safe-area-inset-bottom));
+  margin: 0;
+}
+.family-welcome .owner-entry a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: rgb(255 255 255 / 78%);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 85%);
+  text-underline-offset: 3px;
+}
+.family-welcome .owner-entry a:hover { color: #fff; }
+.family-welcome .owner-entry a:focus-visible { outline-color: #fff; }
+.family-join-entry {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px;
+  color: #142b3d;
+  background:
+    radial-gradient(ellipse at 86% 12%, #d4eae6, transparent 55%),
+    radial-gradient(ellipse at 12% 90%, #f4e8d5, transparent 58%),
+    #e7eff4;
+}
+.family-join-entry main {
+  width: min(100%, 440px);
+  padding: clamp(24px, 6vw, 38px);
+  border: 1px solid #fff;
+  background: #fcfcfa;
+  box-shadow: 0 20px 60px rgb(21 53 74 / 13%);
+}
+.family-join-entry h1 {
+  margin: 0;
+  font-size: clamp(2.25rem, 9vw, 3rem);
+  letter-spacing: -.035em;
+}
+.family-join-entry [data-family-join] > p:first-child {
+  margin: 10px 0 24px;
+  color: #4c5e6a;
+}
+.family-join-entry label { font-weight: 600; }
+.family-join-entry input {
+  min-height: 48px;
+  border-color: #a8b4bc;
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  font-weight: 400;
+}
+.family-join-entry button {
+  min-height: 48px;
+  margin-top: 16px;
+  border-color: #17568a;
+  background: #17568a;
+  font-weight: 600;
+}
+.family-join-entry button:hover:enabled { background: #12476f; }
+.family-join-entry button[data-join-guest] {
+  margin-top: 8px;
+  border-color: #b9cbd8;
+  background: transparent;
+  color: #184361;
+}
+.family-join-entry button[data-join-guest]:hover:enabled { background: #edf4f8; }
+.family-join-entry :focus-visible { outline: 2px solid #17568a; outline-offset: 3px; }
+
+.family-welcome,
+.family-invite-backdrop {
+  background: linear-gradient(rgb(11 24 35 / 18%), rgb(11 24 35 / 35%)),
+    url("/welcome-villa.webp") 50% 52% / cover, #4c5960;
+}
+@media (orientation: portrait) {
+  .family-welcome,
+  .family-invite-backdrop { background-position: center, 62% center; }
+}

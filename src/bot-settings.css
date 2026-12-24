@@ -14,6 +14,8 @@
 .bot-settings[open] { display: flex; flex-direction: column; }
 .bot-settings::backdrop { background: rgb(11 31 47 / 30%); }
 .bot-settings [hidden] { display: none; }
+.bot-settings-owner-access { width: min(380px, calc(100% - 32px)); }
+.bot-settings-owner-access h2:focus { outline: none; }
 
 .bot-settings-header {
   display: flex;

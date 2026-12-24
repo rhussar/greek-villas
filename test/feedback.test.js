@@ -73,7 +73,10 @@ test("scouts see the latest shared votes and cannot reintroduce a passed listing
   await vote(other, null);
   assert.deepEqual((await guidance()).avoid, []);
 
-  const { profile: second } = await api("profiles", { name: "Second member" });
+  // Retain support for older secondary profiles after removing manual creation.
+  const second = { id: randomUUID() };
+  await sql(`insert into profiles (stage, id, owner_sub, name)
+             select stage, $2, owner_sub, 'Second member' from profiles where id = $1`, [owner.id, second.id]);
   const path = `properties/${other.slug}/reaction`;
   await vote(other, "like");
   await api(path, { reaction: "like", comment: "Close to town" }, 200, owner.id);
@@ -91,6 +94,6 @@ test("scouts see the latest shared votes and cannot reintroduce a passed listing
   await api("reactions", { slug: other.slug, reaction: "like" }, 403, "elsewhere");
   await api(path, { reaction: null }, 200, second.id);
   assert.equal((await guidance()).similarTo[0].comment, "Close to town");
-  assert.equal((await api("properties")).profiles.length, 3);
+  assert.equal((await api("properties")).profiles.length, 2);
   await api("profiles", { id: owner.id, name: "New", photo: "invalid" }, 400);
 });

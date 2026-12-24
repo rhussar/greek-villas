@@ -178,7 +178,8 @@ test("signed scouts can safely ingest concurrently, retry, and fulfill only the 
   assert.equal(corrected.property.photos[0].aiGenerated, false);
 
   // A profile explicitly assigned with an invitation retains its identity and votes.
-  const shared = expect(await api("profiles", { name: "Shared Profile" }, family), 200).profile;
+  const shared = { id: randomUUID() };
+  await sql("insert into profiles (stage, id, owner_sub, name) values ('production', $1, 'user:3', 'Shared Profile')", [shared.id]);
   const invite = expect(await api("family-invites", { profileId: shared.id }, family), 201);
   expect(await api("family-access", { code: invite.code }, secondFamily), 200);
   const secondProfiles = expect(await api("properties", undefined, secondFamily), 200).profiles;
@@ -188,13 +189,15 @@ test("signed scouts can safely ingest concurrently, retry, and fulfill only the 
   const avatarData = "data:image/jpeg;base64," + avatarBytes.toString("base64");
   const edited = expect(await api("profiles", { id: shared.id, name: "Shared Profile Updated", photo: avatarData }, secondFamily), 200).profile;
   const firstProfiles = expect(await api("feedback", undefined, family), 200).profiles;
-  assert.equal(firstProfiles.find(profile => profile.id === shared.id).name, edited.name);
-  assert.equal(firstProfiles.find(profile => profile.id === shared.id).photo, edited.photo);
-  assert.equal(firstProfiles.find(profile => profile.id === shared.id).canManage, false);
+  assert.ok(firstProfiles.every(profile => profile.id !== shared.id));
   expect(await api("profiles", { id: shared.id, name: "Other account" }, family), 403);
   assert.match(edited.photo, /^\/api\/profiles\?photo=/);
-  const avatar = await handleApi(new Request("https://lookbook.test" + edited.photo, {
+  const otherAvatar = await handleApi(new Request("https://lookbook.test" + edited.photo, {
     headers: { "x-cursor-identity-v2": family },
+  }));
+  assert.equal(otherAvatar.status, 404);
+  const avatar = await handleApi(new Request("https://lookbook.test" + edited.photo, {
+    headers: { "x-cursor-identity-v2": secondFamily },
   }));
   assert.equal(avatar.status, 200);
   assert.equal(avatar.headers.get("content-type"), "image/jpeg");
@@ -228,6 +231,11 @@ test("signed scouts can safely ingest concurrently, retry, and fulfill only the 
   assert.equal(largeUpload.photo.aiGenerated, true);
   const thumbnailUrl = `https://lookbook.test${largeUpload.photo.src}&w=160`;
   assert.equal((await handleApi(new Request(thumbnailUrl))).status, 404);
+  const draftThumbnail = await handleApi(new Request(thumbnailUrl, {
+    headers: { "x-cursor-identity-v2": botA, "x-ingest-token": ingestToken },
+  }));
+  assert.equal(draftThumbnail.status, 200);
+  assert.equal(draftThumbnail.headers.get("cache-control"), "private, no-store");
   const planImage = await sharp({ create: { width: 4800, height: 2700, channels: 3, background: "#f5f5f5" } }).png().toBuffer();
   const plan = expect(await api("media", { data: planImage.toString("base64") }), 200).photo;
   assert.deepEqual([plan.width, plan.height], [3840, 2160]);
@@ -262,6 +270,7 @@ test("signed scouts can safely ingest concurrently, retry, and fulfill only the 
   const thumbnail = await handleApi(new Request(thumbnailUrl));
   assert.equal(thumbnail.status, 200);
   assert.equal(thumbnail.headers.get("content-type"), "image/webp");
+  assert.equal(thumbnail.headers.get("cache-control"), "private, max-age=3600");
   const resized = await sharp(Buffer.from(await thumbnail.arrayBuffer())).metadata();
   assert.equal(resized.width, 160);
   assert.equal(resized.height, 100);
