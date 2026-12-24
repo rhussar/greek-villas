@@ -2,12 +2,20 @@ import { bindTrackpadPinch } from "./map-gestures.js";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { addCoastalMap } from "./coastal-tiles.js";
+import { readCoordinates } from "./geo.js";
 import { landmarkIcon } from "./map-legend.js";
 
 const homeIcon = `<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor"
   stroke-linejoin="round" stroke-width="1.7" aria-hidden="true">
   <path d="M3 11 12 3l9 8m-16-1v11h14V10m-9 11v-7h4v7"/>
 </svg>`;
+
+const nearbyKinds = [
+  ["taverna", "Taverna", "taverna"],
+  ["bakery", "Bakery", "bakery"],
+  ["beach", "Beach", "beach"],
+  ["kiteBeach", "Kite beach", "wind"],
+];
 
 function homeMarker(property, area) {
   const badge = L.DomUtil.create("div", "coastal-badge");
@@ -25,16 +33,29 @@ function landmark(map, place) {
   const content = L.DomUtil.create("span", "coastal-place");
   content.innerHTML = landmarkIcon(place.kind);
   const label = L.DomUtil.create("span", "coastal-label", content);
-  label.textContent = place.shortName || place.name;
+  label.textContent = [place.shortName || place.name, place.distanceLabel].filter(Boolean).join(" · ");
   const icon = L.divIcon({
     html: content,
-    className: "coastal-landmark ui-button ui-glass ui-overlay",
+    className: `coastal-landmark ui-button ui-glass ui-overlay${place.category ? " coastal-nearby" : ""}`,
     iconSize: [32, 32],
   });
-  const marker = L.marker([place.lat, place.lng], { icon, title: place.name }).addTo(map);
-  const popup = document.createElement("span");
-  popup.textContent = place.name;
-  marker.bindPopup(popup, { closeButton: false, offset: [0, -5] });
+  const title = place.category ? `${place.category} · ${label.textContent}` : place.name;
+  const marker = L.marker([place.lat, place.lng], { icon, title }).addTo(map);
+  marker.getElement().setAttribute("aria-label", title);
+  const popup = L.DomUtil.create("div", place.category ? "coastal-place-popup" : "");
+  L.DomUtil.create(place.category ? "strong" : "span", "", popup).textContent = place.name;
+  if (place.category) {
+    const distance = place.distanceLabel && `${place.distanceLabel} in a straight line`;
+    L.DomUtil.create("span", "", popup).textContent = [place.category, distance].filter(Boolean).join(" · ");
+    if (place.url?.startsWith("https://")) {
+      const link = L.DomUtil.create("a", "", popup);
+      link.href = place.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "View place ↗";
+    }
+  }
+  marker.bindPopup(popup, { closeButton: Boolean(place.category), offset: [0, -5] });
   return { marker, label, preferred: place.labelDir };
 }
 
@@ -48,7 +69,7 @@ function arrangeLandmarks(home, places, frame, occupied, fits) {
   for (const place of places) {
     const marker = place.marker.getElement();
     const icon = marker.querySelector(".coastal-symbol").getBoundingClientRect();
-    const show = fits(icon, 1);
+    const show = place.marker.isPopupOpen() || fits(icon, 1);
     marker.style.visibility = show ? "" : "hidden";
     if (show) {
       occupied.push(icon);
@@ -71,7 +92,7 @@ function arrangeLandmarks(home, places, frame, occupied, fits) {
   }
 }
 
-export function renderMap(container, property, landmarks) {
+export function renderMap(container, property, landmarks, { legend, nearby: nearbyResult, retryNearby }) {
   const touchDevice = navigator.maxTouchPoints > 0;
   const map = L.map(container, {
     touchZoom: true, dragging: !touchDevice,
@@ -137,9 +158,60 @@ export function renderMap(container, property, landmarks) {
   };
   recenter.addTo(map);
   const named = new Set([property.area, area, ...nearby.map(place => place.shortName || place.name)]);
-  addCoastalMap(map, (frame, occupied, fits) => {
-    arrangeLandmarks(home, places, frame, occupied, fits);
+  let nearbyMarkers = [];
+  const refresh = addCoastalMap(map, (frame, occupied, fits) => {
+    arrangeLandmarks(home, [...nearbyMarkers, ...places], frame, occupied, fits);
   }, named);
+  map.on("popupopen popupclose", refresh);
+  map.once("unload", () => map.off("popupopen popupclose", refresh));
+
+  const windLegend = legend.querySelector("[data-wind-legend]");
+  const showNearby = (result) => {
+    if (!container.isConnected) return;
+    const previous = nearbyMarkers;
+    nearbyMarkers = [];
+    for (const { marker } of previous) marker.remove();
+    for (const item of legend.querySelectorAll("[data-map-place]")) item.remove();
+    windLegend.hidden = false;
+
+    for (const [key, category, kind] of nearbyKinds) {
+      const place = result.nearby?.[key];
+      if (!readCoordinates({ map: place })) continue;
+      const pin = landmark(map, { ...place, category, kind });
+      nearbyMarkers.push(pin);
+      const item = L.DomUtil.create("li");
+      item.dataset.mapPlace = key;
+      const button = L.DomUtil.create("button", "map-place-button", item);
+      button.type = "button";
+      button.setAttribute("aria-label", `Show ${category.toLowerCase()} on map`);
+      button.innerHTML = landmarkIcon(kind);
+      button.append(category);
+      button.addEventListener("click", () => {
+        container.scrollIntoView({ block: "center" });
+        map.setView(pin.marker.getLatLng(), Math.max(map.getZoom(), 14.5), { animate: false });
+        pin.marker.openPopup();
+      });
+      if (key === "kiteBeach") {
+        windLegend.hidden = true;
+        windLegend.after(item);
+      } else {
+        legend.append(item);
+      }
+    }
+    if (result.status === "unavailable" || result.status === "partial") {
+      const item = L.DomUtil.create("li", "", legend);
+      item.dataset.mapPlace = "retry";
+      const button = L.DomUtil.create("button", "map-place-button", item);
+      button.type = "button";
+      button.textContent = "Retry places";
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        showNearby(await retryNearby());
+      });
+    }
+    refresh();
+  };
+  void nearbyResult.then(showNearby);
   map.on("resize", reset);
   if (location.hash === "#map") {
     requestAnimationFrame(() => container.scrollIntoView({ block: "center" }));

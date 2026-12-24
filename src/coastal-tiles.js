@@ -133,6 +133,7 @@ export function addCoastalMap(map, placeMarkers, named = new Set()) {
   });
   map.on("moveend", refresh);
   refresh();
+  return refresh;
 }
 
 // Both map views use the same versioned tile URLs for this session.
