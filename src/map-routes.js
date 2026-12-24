@@ -12,12 +12,14 @@ const modes = {
 };
 const routeAttribution = 'Routes: <a href="https://routing.openstreetmap.de/about.html">OSRM / FOSSGIS</a> · <a href="https://www.openstreetmap.org/fixthemap">Fix the map</a>';
 
-function routeDistance(route) {
-  if (!route) return "Calculating…";
-  if (route.status === "no-route") return "No route";
-  if (route.status !== "ok") return "Unavailable";
-  const meters = route.distanceMeters;
+function distanceLabel(meters) {
   return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+}
+
+function routeDistance(route, checking) {
+  if (route?.status === "ok") return distanceLabel(route.distanceMeters);
+  if (route?.status === "no-route") return "No route";
+  return checking ? "Checking…" : "—";
 }
 
 function coveredRouteLength(points, rectangle) {
@@ -29,7 +31,7 @@ function coveredRouteLength(points, rectangle) {
   return length;
 }
 
-export function createRoutePanel(map, panel, { slug, onChange }) {
+export function createRoutePanel(map, panel, { slug, origin, onChange }) {
   const layout = panel.parentElement;
   let active;
   let layer;
@@ -119,6 +121,8 @@ export function createRoutePanel(map, panel, { slug, onChange }) {
     const choices = L.DomUtil.create("div", "coastal-route-choices", card);
     choices.setAttribute("role", "group");
     choices.setAttribute("aria-label", "Route from this home");
+    const straightLine = L.DomUtil.create("p", "coastal-route-straight-line", card);
+    straightLine.textContent = `${distanceLabel(origin.distanceTo(destination))} straight line`;
     const isOpen = () => active === markerEl;
     let mode = "walking";
     let routes;
@@ -141,9 +145,10 @@ export function createRoutePanel(map, panel, { slug, onChange }) {
     });
 
     function refresh() {
+      straightLine.hidden = rows.every(({ id }) => routes?.[id]?.status === "ok");
       for (const { id, button, distance } of rows) {
         button.setAttribute("aria-pressed", String(id === mode));
-        const label = routeDistance(routes?.[id]);
+        const label = routeDistance(routes?.[id], !routes || Boolean(request));
         if (label !== distance.textContent) distance.textContent = label;
       }
       if (!isOpen()) return;
@@ -166,6 +171,25 @@ export function createRoutePanel(map, panel, { slug, onChange }) {
       scheduleCardPosition();
     }
 
+    function loadRoutes() {
+      if (request || rows.every(({ id }) => ["ok", "no-route"].includes(routes?.[id]?.status))) return;
+      request = (async () => {
+        try {
+          const params = new URLSearchParams({ slug, nearby: "1", place: key });
+          const response = await fetch(`/api/properties?${params}`, { signal: AbortSignal.timeout(12000) });
+          if (!response.ok) throw new Error("Directions unavailable");
+          const result = await response.json();
+          if (!destination.equals(result.destination, 0.00001)) throw new Error("Nearby place changed");
+          routes = result;
+        } catch {
+          routes ??= {};
+        } finally {
+          request = null;
+        }
+        refresh();
+      })();
+    }
+
     function open() {
       close({ updateMarkers: false });
       active = markerEl;
@@ -174,26 +198,10 @@ export function createRoutePanel(map, panel, { slug, onChange }) {
       panel.dataset.corner = "top-right";
       panel.hidden = false;
       markerEl.setAttribute("aria-expanded", "true");
+      loadRoutes();
       refresh();
       onChange();
       rows.find(row => row.id === mode).button.focus({ preventScroll: true });
-
-      if (request || (routes && Object.keys(modes).every(id => routes[id]?.status !== "unavailable"))) return;
-      request = (async () => {
-        try {
-          const response = await fetch(`/api/properties/${encodeURIComponent(slug)}/nearby/${key}/routes`);
-          if (!response.ok) throw new Error("Directions unavailable");
-          const result = await response.json();
-          if (!destination.equals(result.destination, 0.00001)) throw new Error("Nearby place changed");
-          routes = result;
-        } catch {
-          const unavailable = { status: "unavailable" };
-          routes = { walking: unavailable, driving: unavailable };
-        } finally {
-          request = null;
-        }
-        refresh();
-      })();
     }
 
     function toggle() {

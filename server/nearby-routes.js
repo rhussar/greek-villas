@@ -59,24 +59,22 @@ async function cachedRoute(slug, place, mode, origin, destination) {
   if (inflight.has(key)) return inflight.get(key);
   const task = (async () => {
     const [row] = await sql(`
-      select payload from nearby_route_cache
+      select payload, fetched_at > now() - interval '7 days' as fresh from nearby_route_cache
       where slug = $1 and place = $2 and mode = $3
         and origin_lat = $4 and origin_lng = $5 and destination_lat = $6 and destination_lng = $7
-        and fetched_at > now() - interval '7 days'
     `, params);
-    if (row) return row.payload;
+    if (row?.fresh) return row.payload;
 
     const route = await computeRoute(profiles[mode], origin, destination);
-    if (route.status !== "unavailable") {
-      await sql(`
-        insert into nearby_route_cache (slug, place, mode, origin_lat, origin_lng, destination_lat, destination_lng, payload)
-        values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
-        on conflict (slug, place, mode) do update set
-          origin_lat = excluded.origin_lat, origin_lng = excluded.origin_lng,
-          destination_lat = excluded.destination_lat, destination_lng = excluded.destination_lng,
-          payload = excluded.payload, fetched_at = now()
-      `, [...params, JSON.stringify(route)]);
-    }
+    if (route.status === "unavailable") return row?.payload.status === "ok" ? row.payload : route;
+    await sql(`
+      insert into nearby_route_cache (slug, place, mode, origin_lat, origin_lng, destination_lat, destination_lng, payload)
+      values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
+      on conflict (slug, place, mode) do update set
+        origin_lat = excluded.origin_lat, origin_lng = excluded.origin_lng,
+        destination_lat = excluded.destination_lat, destination_lng = excluded.destination_lng,
+        payload = excluded.payload, fetched_at = now()
+    `, [...params, JSON.stringify(route)]);
     return route;
   })().finally(() => inflight.delete(key));
   inflight.set(key, task);

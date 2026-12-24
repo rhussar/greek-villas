@@ -20,6 +20,7 @@ test("nearby routes use separate walking and driving graphs and cache each desti
   await setBakery(bakery);
 
   const requests = [];
+  let providerOffline = false;
   t.mock.method(globalThis, "fetch", async (input) => {
     const url = new URL(input);
     assert.equal(url.origin, "https://routing.openstreetmap.de");
@@ -27,6 +28,7 @@ test("nearby routes use separate walking and driving graphs and cache each desti
     const walking = url.pathname.startsWith("/routed-foot/");
     assert.ok(walking || url.pathname.startsWith("/routed-car/"));
     requests.push(url.pathname);
+    if (providerOffline) return new Response(null, { status: 503 });
     const destination = url.pathname.split(";").at(-1).split(",").map(Number);
     if (destination[1] === moved.lat && !walking) return Response.json({ code: "NoRoute" }, { status: 400 });
     const coordinates = [[lng, lat], [lng + (walking ? 0.002 : 0.004), lat - 0.005], destination];
@@ -37,7 +39,11 @@ test("nearby routes use separate walking and driving graphs and cache each desti
     });
   });
 
-  const request = (place) => handleApi(new Request(`http://localhost/api/properties/${slug}/nearby/${place}/routes`));
+  const nearbyUrl = `http://localhost/api/properties?slug=${slug}&nearby=1`;
+  const nearbyResponse = await handleApi(new Request(nearbyUrl));
+  assert.equal(nearbyResponse.status, 200);
+  assert.deepEqual((await nearbyResponse.json()).nearby.bakery, bakery);
+  const request = (place) => handleApi(new Request(`${nearbyUrl}&place=${place}`));
   const response = await request("bakery");
   assert.equal(response.status, 200);
   const result = await response.json();
@@ -48,6 +54,8 @@ test("nearby routes use separate walking and driving graphs and cache each desti
   assert.notDeepEqual(result.walking.coordinates, result.driving.coordinates);
   assert.equal(requests.length, 2);
   assert.deepEqual(await (await request("bakery")).json(), result);
+  const legacyResponse = await handleApi(new Request(`http://localhost/api/properties/${slug}/nearby/bakery/routes`));
+  assert.deepEqual(await legacyResponse.json(), result);
   assert.equal((await request("other")).status, 404);
   assert.equal(requests.length, 2);
 
@@ -71,4 +79,13 @@ test("nearby routes use separate walking and driving graphs and cache each desti
   assert.equal(airportRoutes.driving.status, "ok");
   assert.equal((await request(`landmark-${places.length}`)).status, 404);
   assert.equal(requests.length, 6);
+
+  await sql("update nearby_route_cache set fetched_at = now() - interval '8 days' where slug = $1", [slug]);
+  providerOffline = true;
+  assert.deepEqual(await (await request(`landmark-${index}`)).json(), airportRoutes);
+  const uncached = await (await request("beach")).json();
+  assert.equal(uncached.walking.status, "unavailable");
+  assert.equal(uncached.driving.status, "unavailable");
+  const [cached] = await sql("select count(*)::integer as count from nearby_route_cache where slug = $1 and place = 'beach'", [slug]);
+  assert.equal(cached.count, 0);
 });

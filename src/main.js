@@ -295,7 +295,9 @@ async function loadNearby(slug, { refresh = false } = {}) {
   if (nearbyInflight.has(slug)) return nearbyInflight.get(slug);
   const task = (async () => {
     try {
-      const response = await fetch(`/api/properties/${encodeURIComponent(slug)}/nearby${refresh ? "?refresh=1" : ""}`);
+      const params = new URLSearchParams({ slug, nearby: "1" });
+      if (refresh) params.set("refresh", "1");
+      const response = await fetch(`/api/properties?${params}`);
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "nearby failed");
       nearbyBySlug.set(slug, payload);

@@ -166,7 +166,7 @@ export function renderMap(container, property, landmarks, { routePanel, nearby: 
     if (!routePanel.hidden) occupied.push(routePanel.getBoundingClientRect());
     arrangeLandmarks(home, [...nearbyMarkers, ...places], frame, occupied, fits);
   }, named);
-  const routes = createRoutePanel(map, routePanel, { slug: property.slug, onChange: refresh });
+  const routes = createRoutePanel(map, routePanel, { slug: property.slug, origin, onChange: refresh });
 
   places.push(...nearby.map(place => landmark(map, place, routes, place.routeKey)));
 

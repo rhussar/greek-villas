@@ -6,6 +6,8 @@
   },
   "rewrites": [
     { "source": "/api/properties/:slug/reaction", "destination": "/api/reactions?slug=:slug" },
+    { "source": "/api/properties/:slug/nearby/:place/routes", "destination": "/api/properties?slug=:slug&nearby=1&place=:place" },
+    { "source": "/api/properties/:slug/nearby", "destination": "/api/properties?slug=:slug&nearby=1" },
     { "source": "/api/properties/:slug", "destination": "/api/properties?slug=:slug" },
     { "source": "/api/media/:id", "destination": "/api/media?id=:id" },
     { "source": "/api/profiles/photo/:id", "destination": "/api/profiles?photo=:id" },

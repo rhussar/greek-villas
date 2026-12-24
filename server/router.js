@@ -699,24 +699,25 @@ export async function handleApi(request) {
       });
     }
 
-    if (request.method === "GET" && parts[1] === "properties" && (parts.length === 3 || (parts.length === 2 && url.searchParams.has("slug")))) {
-      const slug = parts.length === 3 ? decodeURIComponent(parts[2]) : url.searchParams.get("slug");
-      const property = await getProperty(slug, stage, privateFeedback);
-      if (!property) return json({ error: "not found" }, 404);
-      return json({ property, landmarks: await listLandmarks() });
-    }
-
-    if (request.method === "GET" && parts[1] === "properties" && parts[3] === "nearby" &&
-        (parts.length === 4 || (parts.length === 6 && parts[5] === "routes"))) {
-      const slug = decodeURIComponent(parts[2]);
-      const [row] = await sql("select payload from properties where slug = $1", [slug]);
-      if (!row) return json({ error: "not found" }, 404);
-      if (parts.length === 6) {
-        const routes = await getNearbyRoutes(row.payload, parts[4]);
-        return routes ? json(routes) : json({ error: "nearby place not found" }, 404);
+    if (request.method === "GET" && parts[1] === "properties") {
+      const nearbyPath = parts[3] === "nearby" && (parts.length === 4 || (parts.length === 6 && parts[5] === "routes"));
+      const nearbyQuery = parts.length === 2 && url.searchParams.get("nearby") === "1";
+      const slug = parts[2] ? decodeURIComponent(parts[2]) : url.searchParams.get("slug");
+      if (nearbyPath || nearbyQuery) {
+        const [row] = await sql("select payload from properties where slug = $1", [slug]);
+        if (!row) return json({ error: "not found" }, 404);
+        const place = nearbyPath ? parts[4] : url.searchParams.get("place");
+        if (place != null) {
+          const routes = await getNearbyRoutes(row.payload, place);
+          return routes ? json(routes) : json({ error: "nearby place not found" }, 404);
+        }
+        return json(await getNearby(row.payload, { refresh: url.searchParams.get("refresh") === "1" }));
       }
-      const refresh = url.searchParams.get("refresh") === "1";
-      return json(await getNearby(row.payload, { refresh }));
+      if (slug && (parts.length === 2 || parts.length === 3)) {
+        const property = await getProperty(slug, stage, privateFeedback);
+        if (!property) return json({ error: "not found" }, 404);
+        return json({ property, landmarks: await listLandmarks() });
+      }
     }
 
     if (request.method === "POST" && parts[1] === "properties" && parts.length === 2) {
