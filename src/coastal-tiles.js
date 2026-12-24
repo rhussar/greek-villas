@@ -4,44 +4,41 @@ import { PbfReader } from "pbf";
 
 const attribution = '<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
 const tileSize = 512;
+const water = "#7ad4ea";
 const land = {
-  sand: "#f8e0af", farmland: "#e8edd9", grass: "#dbe9ca", wetland: "#dbe9ca",
-  wood: "#c5ddbf", rock: "#e6e2d5", residential: "#ece5da", park: "#d6e7ca",
+  rock: "#e9e6da", sand: "#f9eac4", farmland: "#e5efdb", grass: "#c0efda",
+  wetland: "#afe8d7", wood: "#9be5c1", park: "#adeacc", residential: "#e9e8e3",
+  industrial: "#e0e0da", commercial: "#e5e4df", building: "#d7d7d3",
 };
 
-function drawTile(canvas, buffer) {
+function drawTile(canvas, buffer, zoom) {
   const { layers } = new VectorTile(new PbfReader(new Uint8Array(buffer)));
   const ctx = canvas.getContext("2d");
   ctx.scale(canvas.width / tileSize, canvas.height / tileSize);
-  ctx.fillStyle = "#f5f1e6";
+  ctx.fillStyle = "#f3efe3";
   ctx.fillRect(0, 0, tileSize, tileSize);
   ctx.lineCap = ctx.lineJoin = "round";
 
   const paths = new Map();
-  const shore = new Path2D();
-  for (const key of ["landcover", "landuse", "transportation", "water", "waterway", "aeroway"]) {
+  for (const key of ["landcover", "landuse", "park", "building", "transportation", "water", "waterway", "aeroway", "boundary"]) {
     const layer = layers[key];
     if (!layer) continue;
     const scale = tileSize / layer.extent;
     for (let i = 0; i < layer.length; i++) {
       const feature = layer.feature(i);
-      const kind = feature.properties.class;
-      const group = key === "water" && kind !== "ocean" ? "lake" : kind;
+      const props = feature.properties;
+      let group = props.class;
+      if (key === "boundary") {
+        if (props.maritime || props.admin_level > 4) continue;
+        group = "boundary";
+      }
+      if (key === "park" || key === "building") group = key;
+      if (key === "water") group = group === "ocean" ? "ocean" : "lake";
       if (!paths.has(group)) paths.set(group, new Path2D());
       const path = paths.get(group);
       for (const ring of feature.loadGeometry()) {
         path.moveTo(ring[0].x * scale, ring[0].y * scale);
-        if (kind === "ocean") shore.moveTo(ring[0].x * scale, ring[0].y * scale);
-        for (let j = 1; j < ring.length; j++) {
-          const a = ring[j - 1], b = ring[j];
-          const x = b.x * scale, y = b.y * scale;
-          path.lineTo(x, y);
-          if (kind !== "ocean") continue;
-          // Exclude straight tile boundaries from the pale coastal band.
-          const edge = ["x", "y"].some(k => a[k] === b[k] && (a[k] <= 0 || a[k] >= layer.extent));
-          if (edge) shore.moveTo(x, y);
-          else shore.lineTo(x, y);
-        }
+        for (let j = 1; j < ring.length; j++) path.lineTo(ring[j].x * scale, ring[j].y * scale);
         if (feature.type === 3) path.closePath();
       }
     }
@@ -55,33 +52,47 @@ function drawTile(canvas, buffer) {
     ctx.fillStyle = color;
     if (paths.has(kind)) ctx.fill(paths.get(kind));
   }
-  ctx.fillStyle = "#addce2";
+  ctx.fillStyle = water;
   if (paths.has("lake")) ctx.fill(paths.get("lake"));
-  stroke(["stream", "river"], "#addce2", 1.1);
+  stroke(["stream", "river"], water, 1.2);
   ctx.setLineDash([3, 4]);
-  stroke(["path", "track"], "#bdaf98", 1);
+  stroke(["path", "track"], "#c4bdb0", 1);
+  stroke(["boundary"], "#87847e", 1);
   ctx.setLineDash([]);
-  const streets = ["minor", "service"];
+  const streets = ["minor", "service", "residential"];
   const main = ["primary", "secondary", "tertiary", "trunk", "motorway"];
-  stroke(streets, "#d9d1c1", 3.2);
-  stroke(streets, "#ffffff", 2);
-  stroke(main, "#d5ba8c", 4.4);
-  stroke(main, "#ffdc9e", 3);
-  stroke(["runway", "taxiway"], "#bfc4c0", 5);
-
-  const sea = paths.get("ocean");
-  if (!sea) return;
-  ctx.fillStyle = "#99d5e2";
-  ctx.fill(sea);
-  ctx.clip(sea);
-  ctx.strokeStyle = "rgba(228,255,239,.085)";
-  for (let n = 8; n > 0; n--) {
-    ctx.lineWidth = 1.35 * n * n;
-    ctx.stroke(shore);
-  }
+  const width = zoom >= 14 ? 4 : zoom >= 11 ? 2.6 : 1.4;
+  stroke(streets, "#dadbd8", width + 0.6);
+  stroke(streets, "#ffffff", width);
+  stroke(main, "#fbfaf7", width + 1.6);
+  stroke(main, "#b3bdce", width);
+  stroke(["runway", "taxiway"], "#bfc5c4", 5);
+  if (paths.has("ocean")) ctx.fill(paths.get("ocean"));
+  return layers.place;
 }
 
-export async function addCoastalTiles(map) {
+// Read only the settlements owned by this tile, excluding the vector tile buffer.
+function towns(layer, x, y, z) {
+  const result = [];
+  if (!layer) return result;
+  const minZoom = { country: 3, city: 4, town: 7, village: 10, hamlet: 13 };
+  for (let i = 0; i < layer.length; i++) {
+    const feature = layer.feature(i);
+    const props = feature.properties;
+    const kind = props.class;
+    if (feature.type !== 1 || !minZoom[kind] || z < minZoom[kind] || (kind === "country" && z > 7)) continue;
+    const name = props["name:en"] || props["name:latin"] || props.name;
+    const point = feature.loadGeometry()[0][0];
+    if (!name || point.x < 0 || point.y < 0 || point.x >= layer.extent || point.y >= layer.extent) continue;
+    const latLng = L.CRS.EPSG3857.pointToLatLng(
+      L.point(x + point.x / layer.extent, y + point.y / layer.extent).multiplyBy(tileSize), z,
+    );
+    result.push({ name, latLng, kind, rank: props.rank ?? 20 });
+  }
+  return result;
+}
+
+export async function addCoastalTiles(map, updateNames) {
   let removed = false;
   map.once("unload", () => { removed = true; });
   const fallback = () => {
@@ -99,6 +110,12 @@ export async function addCoastalTiles(map) {
     if (removed) return;
     // OpenFreeMap uses 512px tiles, one zoom below Leaflet’s 256px grid.
     const layer = L.gridLayer({ tileSize, maxNativeZoom: maxzoom + 1, maxZoom: map.getMaxZoom(), attribution });
+    const labels = new Map();
+    layer.on("tileunload", ({ tile }) => labels.delete(tile));
+    layer.on("load", () => {
+      const zoom = Math.min(Math.round(map.getZoom()), maxzoom + 1);
+      updateNames([...labels.values()].filter(tile => tile.z === zoom).flatMap(tile => tile.names));
+    });
     layer.createTile = ({ x, y, z }, done) => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = tileSize * Math.min(window.devicePixelRatio || 1, 2);
@@ -108,7 +125,8 @@ export async function addCoastalTiles(map) {
         return response.arrayBuffer();
       }).then(buffer => {
         if (removed || !map.hasLayer(layer)) return;
-        drawTile(canvas, buffer);
+        const places = drawTile(canvas, buffer, z);
+        if (canvas.isConnected) labels.set(canvas, { z, names: towns(places, x, y, z) });
         done(null, canvas);
       }).catch(error => {
         if (!removed && map.hasLayer(layer)) done(error, canvas);
@@ -118,6 +136,7 @@ export async function addCoastalTiles(map) {
     layer.once("tileerror", () => {
       if (removed) return;
       map.removeLayer(layer);
+      updateNames([]);
       fallback();
     });
     layer.addTo(map);

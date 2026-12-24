@@ -1,14 +1,17 @@
 import "./styles.css";
 import { escapeHtml } from "./html.js";
+import { avatar, openProfiles, profileButton, selectedProfile, openFamilyAccess, invitationFromLocation } from "./profiles.js";
 import { createLightbox } from "./lightbox.js";
 import { photoCaptionHtml, photoCaptionText } from "./photo-captions.js";
-import { mapLegendHtml, renderMap } from "./map.js";
+import { mapLegendHtml } from "./map-legend.js";
+import { BLUEPRINT_SIZES, GALLERY_SIZES, PREVIEW_SIZES, photoSrcset, responsivePhotoAttrs } from "./photo-sizes.js";
 import { listingContact } from "./data/agency-contacts.js";
 import { openListingRequests } from "./listing-requests.js";
 import { openBotSettings } from "./bot-settings.js";
 import { bindCurrencyPrices, currencyPriceHtml } from "./currency-price.js";
 import { bindHomeFilter, filterMenuHtml } from "./filter-dropdown.js";
 import {
+  getComment,
   getReaction,
   isFavorite,
   isPassed,
@@ -21,7 +24,10 @@ import {
 const app = document.getElementById("app");
 const lightbox = createLightbox();
 let mapInstance = null;
-let data = { title: "Greece House Scout", properties: [], landmarks: {} };
+let mapObserver = null;
+let currentProfile;
+let familyRevision = 0;
+let data = { title: "Greece House Scout", properties: [], landmarks: {}, access: {} };
 
 const FACT_ROWS = [
   ["Wind Spot", "windSpot"],
@@ -33,21 +39,11 @@ const FACT_ROWS = [
   ["Verify with Broker", "verifyWithBroker"],
 ];
 
-const HEART_ICON = `
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M12 20.2 4.8 13.4a4.6 4.6 0 0 1 6.5-6.5L12 7.6l.7-.7a4.6 4.6 0 0 1 6.5 6.5L12 20.2Z"/>
-  </svg>
-`;
-
-const PASS_ICON = `
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"/>
-  </svg>
-`;
-
-const CHEVRON_ICON = `
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+const THUMB_ICON = `
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 10v11H3a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h4Z"/>
+    <path d="M7 10l3.5-4.2L12 2h.8A2.7 2.7 0 0 1 15.5 5L15 9h4.6a2.4 2.4 0 0 1 2.35 2.89l-1.5 7.2A2.4 2.4 0 0 1 18.1 21H7"/>
   </svg>
 `;
 
@@ -63,6 +59,8 @@ function propertyBySlug(slug) {
 }
 
 function destroyMap() {
+  mapObserver?.disconnect();
+  mapObserver = null;
   if (mapInstance) {
     mapInstance.remove();
     mapInstance = null;
@@ -81,24 +79,33 @@ function header() {
     <header class="site-header">
       <h1><a class="site-title" href="/" data-link>${escapeHtml(data.title)}</a></h1>
       <div class="header-controls">
-        <nav aria-label="Home filters">${filterDropdown()}</nav>
-        <button class="add-listing-btn" type="button" data-add-listing aria-label="Add listing" title="Add listing">
+        ${data.access.family ? `<nav aria-label="Home filters">${filterDropdown()}</nav>
+        <button class="add-listing-btn ui-button ui-glass" type="button" data-add-listing aria-label="Add listing" title="Add listing">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        </button>
+        </button>` : ""}
+        ${familyControl()}
       </div>
     </header>
   `;
 }
 
+function familyControl() {
+  return data.access.family
+    ? profileButton(currentProfile)
+    : '<button class="family-access-control ui-button ui-glass" type="button" data-family-access>Family access</button>';
+}
+
 function footer() {
+  if (!data.access.family) return "";
   return `
     <footer class="site-footer">
-      <button class="connect-bot" type="button" data-bot-settings>Bot settings</button>
+      <button class="connect-bot ui-button ui-quiet" type="button" data-bot-settings>Bot settings</button>
     </footer>
   `;
 }
 
 function researchedBadge(property) {
+  if (!data.access.family) return "";
   const bot = property.researchedBy || {};
   const botName = bot.name?.trim() || "Unknown bot";
   const isRonan = bot.icon === "ronan" || RONAN_BOT_NAME.test(botName);
@@ -106,7 +113,7 @@ function researchedBadge(property) {
   const accent = /^#[0-9a-f]{6}$/i.test(bot.accent) ? bot.accent : "#3d7f90";
   const initials = name.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const icon = isRonan
-    ? `<img src="/bots/ronan.png" width="24" height="24" alt="">`
+    ? `<img src="/api/bot-avatar" width="24" height="24" loading="lazy" decoding="async" alt="">`
     : (Object.hasOwn(BOT_ICONS, bot.icon) ? BOT_ICONS[bot.icon] : escapeHtml(initials));
   return `
     <button type="button" class="bot-badge" data-bot-settings style="--bot-accent: ${accent}" aria-label="Bot settings, added by ${escapeHtml(name)}" title="Bot settings · Added by ${escapeHtml(name)}">
@@ -116,30 +123,127 @@ function researchedBadge(property) {
   `;
 }
 
-function heartButton(slug, extraClass = "") {
-  const saved = isFavorite(slug);
-  return `
-    <button
-      class="heart-btn ${extraClass} ${saved ? "is-saved" : ""}"
-      type="button"
-      data-heart="${escapeHtml(slug)}"
-      aria-pressed="${saved ? "true" : "false"}"
-      aria-label="${saved ? "Remove from saved homes" : "Save this home"}"
-    >${HEART_ICON}<span>${saved ? "Saved" : "Save"}</span></button>
-  `;
+function familyVotes(property) {
+  if (!data.access.family) return "";
+  const rows = property.votes.map(({ profile, reaction, comment }) => {
+    const label = reaction === "like" ? "Liked" : "Passed";
+    return `<div class="family-vote${comment ? " has-note" : ""}">
+      <span class="portrait" role="img" title="${label}" aria-label="${label}">
+        ${avatar(profile)}<span class="mark ${reaction}">${THUMB_ICON}</span>
+      </span>
+      <span class="words">${escapeHtml(profile.name)}${comment ? `<span>${escapeHtml(comment)}</span>` : ""}</span>
+    </div>`;
+  }).join("");
+  return `<div class="family-votes" data-family="${escapeHtml(property.slug)}">${rows}</div>`;
 }
 
-function passButton(slug, extraClass = "") {
-  const passed = isPassed(slug);
-  return `
-    <button
-      class="pass-btn ${extraClass} ${passed ? "is-passed" : ""}"
-      type="button"
-      data-pass="${escapeHtml(slug)}"
-      aria-pressed="${passed ? "true" : "false"}"
-      aria-label="${passed ? "Clear pass" : "Pass on this home"}"
-    >${PASS_ICON}<span>${passed ? "Passed" : "Pass"}</span></button>
-  `;
+function updateFamily(slug) {
+  const el = app.querySelector(`[data-family="${slug}"]`);
+  if (el) el.outerHTML = familyVotes(propertyBySlug(slug));
+}
+
+function switchProfile(profile) {
+  familyRevision++;
+  currentProfile = profile;
+  const profiles = new Map(data.profiles.map(p => [p.id, p]));
+  for (const home of data.properties) {
+    for (const vote of home.votes) vote.profile = profiles.get(vote.profile.id) ?? vote.profile;
+  }
+  rememberReactions(data.properties, profile.id);
+  render();
+  app.querySelector(".profile-button")?.focus({ preventScroll: true });
+}
+
+function voteTitle(vote, active) {
+  if (vote === "like") return active ? "Remove from saved homes" : "Save this home";
+  return active ? "Clear pass" : "Pass on this home";
+}
+
+function voteButtons(slug, className) {
+  const reaction = getReaction(slug);
+  const buttons = ["like", "dislike"].map((vote) => {
+    const active = reaction === vote;
+    const title = currentProfile ? voteTitle(vote, active) :
+      vote === "like" ? "Join family to save this home" : "Join family to pass on this home";
+    return `
+      <button class="vote-btn ${className} ui-button ui-glass ui-overlay" type="button"
+        data-vote="${vote}" data-slug="${escapeHtml(slug)}"
+        ${currentProfile ? `aria-pressed="${active}"` : 'data-family-access aria-haspopup="dialog"'}
+        aria-label="${title}" title="${title}"
+      >${THUMB_ICON}</button>`;
+  }).join("");
+  if (!currentProfile) return buttons;
+  const hasComment = Boolean(getComment(slug));
+  const label = hasComment ? "Edit comment" : "Add comment";
+  return `${buttons}
+    <button type="button" class="comment-btn ${className} ui-button ui-glass ui-overlay${hasComment ? " has-comment" : ""}" data-comment="${escapeHtml(slug)}"
+      aria-label="${label}" title="${label}" aria-haspopup="dialog" ${reaction ? "" : "hidden"}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-7l-6 3v-4.5A4 4 0 0 1 3 14V8a4 4 0 0 1 4-4Z"/>
+        <path d="M8 9h8m-8 4h5"/>
+      </svg>
+    </button>`;
+}
+
+function syncCommentButton(button) {
+  const slug = button.dataset.comment;
+  const hasComment = Boolean(getComment(slug));
+  button.hidden = !getReaction(slug);
+  button.title = hasComment ? "Edit comment" : "Add comment";
+  button.setAttribute("aria-label", button.title);
+  button.classList.toggle("has-comment", hasComment);
+}
+
+function openComment(button) {
+  const slug = button.dataset.comment;
+  const vote = getReaction(slug);
+  const original = getComment(slug);
+  const dialog = document.createElement("dialog");
+  dialog.className = "comment-dialog";
+  dialog.setAttribute("aria-labelledby", "comment-prompt");
+  dialog.innerHTML = `
+    <form>
+      <p>${escapeHtml(propertyBySlug(slug).title)}</p>
+      <label id="comment-prompt" for="comment-text">${vote === "like" ? "What did you like?" : "What didn’t work for you?"}</label>
+      <textarea id="comment-text" maxlength="500" rows="3" autofocus placeholder="Add a comment for the family"></textarea>
+      <p role="alert"></p>
+      <div><button type="button" class="ui-button ui-quiet">Cancel</button><button type="submit" class="ui-button ui-primary" disabled>Save</button></div>
+    </form>`;
+  const form = dialog.querySelector("form");
+  const input = form.querySelector("textarea");
+  const submit = form.querySelector('[type="submit"]');
+  input.value = original;
+  input.oninput = () => {
+    submit.disabled = input.value.trim() === original;
+    submit.textContent = original && !input.value.trim() ? "Remove comment" : "Save";
+  };
+  form.querySelector('[type="button"]').onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const label = submit.textContent;
+    submit.disabled = input.readOnly = true;
+    submit.setAttribute("aria-busy", "true");
+    submit.textContent = "Saving…";
+    try {
+      familyRevision++;
+      await saveReaction(slug, vote, input.value.trim());
+      syncCommentButton(button);
+      updateFamily(slug);
+      dialog.close();
+    } catch (error) {
+      form.querySelector('[role="alert"]').textContent = error.status === 409
+        ? "The vote changed. Refresh the page before commenting."
+        : "Couldn’t save your comment. Please try again.";
+      submit.disabled = input.readOnly = false;
+      submit.removeAttribute("aria-busy");
+      submit.textContent = label;
+    }
+  };
+  app.append(dialog);
+  dialog.showModal();
 }
 
 function photoFigure(photo, index, extraClass = "") {
@@ -148,11 +252,11 @@ function photoFigure(photo, index, extraClass = "") {
       <button class="photo-button" type="button" data-photo="${index}" aria-label="${escapeHtml(photoCaptionText(photo) || `Open photograph ${index + 1}`)}">
         <img
           class="stream-photo"
-          src="${escapeHtml(photo.src)}"
+          ${responsivePhotoAttrs(photo, "100vw")}
           width="${photo.width || ""}"
           height="${photo.height || ""}"
           alt="${escapeHtml(photoCaptionText(photo))}"
-          loading="${index === 0 ? "eager" : "lazy"}"
+          loading="lazy" decoding="async"
         />
       </button>
       ${photoCaptionText(photo) ? `<figcaption class="photo-caption">${photoCaptionHtml(photo)}</figcaption>` : ""}
@@ -167,6 +271,7 @@ const filters = [
 ];
 
 function currentFilter() {
+  if (!data.access.family) return filters[0];
   const view = new URLSearchParams(location.search).get("view");
   return filters.find((filter) => filter.id === view) || filters[0];
 }
@@ -185,13 +290,12 @@ function gallery(property, eager) {
     <div class="gallery" role="group" aria-label="${escapeHtml(title)} photos">
       <div class="gallery-stage">
         <button class="gallery-open" type="button" aria-label="Enlarge photo of ${escapeHtml(title)}">
-          <img class="gallery-image" src="${escapeHtml(hero.src)}" alt="${escapeHtml(photoCaptionText(hero) || title)}" loading="${eager ? "eager" : "lazy"}">
-          <span class="photo-count" aria-live="polite">${heroIndex + 1} / ${photos.length}</span>
-          <svg class="expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
+          <img class="gallery-image" ${responsivePhotoAttrs(hero, GALLERY_SIZES)} alt="${escapeHtml(photoCaptionText(hero) || title)}" loading="${eager ? "eager" : "lazy"}" ${eager ? 'fetchpriority="high"' : 'decoding="async"'}>
+          <span class="photo-count ui-glass ui-overlay" aria-live="polite">${heroIndex + 1} / ${photos.length}</span>
         </button>
         ${photos.length > 1 ? `
-          <button class="gallery-arrow prev" type="button" aria-label="Previous photo"></button>
-          <button class="gallery-arrow next" type="button" aria-label="Next photo"></button>
+          <button class="gallery-arrow prev ui-button ui-glass ui-overlay" type="button" aria-label="Previous photo" title="Previous photo"></button>
+          <button class="gallery-arrow next ui-button ui-glass ui-overlay" type="button" aria-label="Next photo" title="Next photo"></button>
         ` : ""}
       </div>
       ${photos.length > 1 ? '<div class="previews"></div>' : ""}
@@ -211,7 +315,7 @@ function bindGallery(card) {
       const start = Math.min(Math.floor(index / 5) * 5, Math.max(0, photos.length - 5));
       previews.innerHTML = photos.slice(start, start + 5).map((photo, i) => `
         <button type="button" data-preview="${start + i}" aria-label="Show photo ${start + i + 1}">
-          <img src="${escapeHtml(photo.src)}" loading="lazy" alt="${escapeHtml(photoCaptionText(photo))}">
+          <img ${responsivePhotoAttrs(photo, PREVIEW_SIZES)} loading="lazy" decoding="async" alt="${escapeHtml(photoCaptionText(photo))}">
         </button>`).join("");
     }
     for (const button of previews.children) {
@@ -221,6 +325,14 @@ function bindGallery(card) {
 
   function show(next) {
     index = (next + photos.length) % photos.length;
+    const srcset = photoSrcset(photos[index]);
+    if (srcset) {
+      image.sizes = GALLERY_SIZES;
+      image.srcset = srcset;
+    } else {
+      image.removeAttribute("srcset");
+      image.removeAttribute("sizes");
+    }
     image.src = photos[index].src;
     image.alt = photoCaptionText(photos[index]);
     card.querySelector(".photo-count").textContent = `${index + 1} / ${photos.length}`;
@@ -247,7 +359,7 @@ function bindGallery(card) {
       event.preventDefault();
       show(index + (dx < 0 ? 1 : -1));
     }
-  });
+  }, { passive: false });
 }
 
 function propertyLocation(property) {
@@ -261,10 +373,10 @@ function propertyLocation(property) {
   </div>`;
 }
 
-function propertyPriceAndSpecs(property) {
+function propertyPriceAndSpecs(property, { showTimeline = false } = {}) {
   const { bedrooms, bathrooms, interiorSqm, plotSqm, timeline } = property;
   const availability = timeline?.replace(/^turnkey$/i, "Move-in ready").replace(/^Est\.\s*(\d{4})$/i, "Expected completion $1");
-  return `<p class="asking-price">${currencyPriceHtml(property)}${availability ? `<span class="availability-label">${escapeHtml(availability)}</span>` : ""}</p>
+  return `<p class="asking-price">${currencyPriceHtml(property)}${showTimeline && availability ? `<span class="availability-label">${escapeHtml(availability)}</span>` : ""}</p>
         <ul class="specs">
           <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19V9m20 10v-6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v3h20M4 11V5h16v6M7 11V8h4v3m2 0V8h4v3"/></svg>
             ${bedrooms} bedroom${bedrooms === 1 ? "" : "s"}</li>
@@ -286,14 +398,14 @@ function homeCard(property, index) {
       <div class="home-meta">
         <h2 id="title-${escapeHtml(slug)}" class="home-title"><a href="${href}" data-link>${escapeHtml(title)}</a></h2>
         ${propertyLocation(property)}
+        <div class="home-actions">
+          <a class="ui-button ui-primary" href="${href}" data-link>View home</a>
+          ${voteButtons(slug, "index-action")}
+        </div>
         ${propertyPriceAndSpecs(property)}
         ${viewNote ? `<p class="home-view">${escapeHtml(viewNote)}</p>` : ""}
         ${note ? `<p class="note">${escapeHtml(note)}</p>` : ""}
-        <div class="home-actions">
-          <a href="${href}" data-link>View home <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
-          ${heartButton(slug, "index-action")}
-          ${passButton(slug, "index-action")}
-        </div>
+        ${familyVotes(property)}
       </div>
     </article>`;
 }
@@ -317,7 +429,7 @@ function blueprintsSection(property) {
     return `
       <section class="blueprints">
         <h2 class="section-heading">Floor plans</h2>
-        <p class="blueprint-empty">Floor plans not published by the agency — available upon broker request.</p>
+        <p class="blueprint-empty">Ask the agent for plans.</p>
       </section>
     `;
   }
@@ -326,7 +438,7 @@ function blueprintsSection(property) {
       (plan, index) => `
         <figure class="photo-figure">
           <button class="photo-button" type="button" data-blueprint="${index}" aria-label="${escapeHtml(photoCaptionText(plan) || `Open floor plan ${index + 1}`)}">
-            <img class="stream-photo" src="${escapeHtml(plan.src)}" alt="${escapeHtml(photoCaptionText(plan))}" />
+            <img class="stream-photo" ${responsivePhotoAttrs(plan, BLUEPRINT_SIZES)} width="${plan.width || ""}" height="${plan.height || ""}" loading="lazy" decoding="async" alt="${escapeHtml(photoCaptionText(plan))}" />
           </button>
           ${photoCaptionText(plan) ? `<figcaption class="photo-caption">${photoCaptionHtml(plan)}</figcaption>` : ""}
         </figure>
@@ -341,8 +453,29 @@ function blueprintsSection(property) {
   `;
 }
 
-function agentFooter(property) {
-  const contact = listingContact(property);
+function agencySection(property, contact) {
+  const phone = contact.phone?.replace(/[^+\d]/g, "");
+  return `<section class="realtor" aria-labelledby="listing-agency">
+    <div class="realtor-info">
+      <h2 class="section-heading" id="listing-agency">${escapeHtml(property.agency)}</h2>
+      <div class="realtor-meta">
+        ${contact.name ? `<span>${escapeHtml(contact.name)}</span>` : ""}
+        ${contact.reference ? `<span>Ref. ${escapeHtml(contact.reference)}</span>` : ""}
+      </div>
+    </div>
+    <div class="realtor-actions">
+      ${phone ? `<a class="realtor-call ui-button ui-glass" href="tel:${escapeHtml(phone)}" aria-label="${escapeHtml(contact.phoneLabel)} ${escapeHtml(contact.phone)}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h2l2 5-2.6 2.6a16 16 0 0 0 6 6L16 14l5 2v2a3 3 0 0 1-3.4 3C10.4 19.7 4.3 13.6 3 6.4A3 3 0 0 1 6 3Z"/></svg>
+        ${contact.phoneLabel === "Agency phone" ? "Call agency" : "Call agent"}
+      </a>` : ""}
+      <a class="listing-button ui-button ui-primary" href="${escapeHtml(property.listingUrl)}" target="_blank" rel="noopener noreferrer">View full listing
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+      </a>
+    </div>
+  </section>`;
+}
+
+function agentFooter(property, contact) {
   const agentName = contact.name || property.agency;
   const phoneHref = contact.phone?.replace(/[^+\d]/g, "");
   const emailHref = contact.email ? encodeURIComponent(contact.email).replace("%40", "@") : "";
@@ -360,7 +493,7 @@ function agentFooter(property) {
           ${phoneHref ? `<a class="contact-line" href="tel:${escapeHtml(phoneHref)}"><span>${escapeHtml(contact.phoneLabel)}</span><strong>${escapeHtml(contact.phone)}</strong></a>` : ""}
           ${emailHref ? `<a class="contact-line" href="mailto:${escapeHtml(emailHref)}"><span>${escapeHtml(contact.emailLabel)}</span><strong>${escapeHtml(contact.email)}</strong></a>` : ""}
           <div class="agent-links">
-            <a class="listing-button" href="${escapeHtml(property.listingUrl)}" target="_blank" rel="noopener noreferrer">View original listing ↗</a>
+            <a class="listing-button ui-button ui-primary" href="${escapeHtml(property.listingUrl)}" target="_blank" rel="noopener noreferrer">View original listing ↗</a>
             ${contact.contactUrl ? `<a class="agency-link" href="${escapeHtml(contact.contactUrl)}" target="_blank" rel="noopener noreferrer">Agency contact page ↗</a>` : ""}
           </div>
           ${!phoneHref && !emailHref && !contact.contactUrl ? `<p class="agent-reference">Contact details are available on the original listing.</p>` : ""}
@@ -370,6 +503,7 @@ function agentFooter(property) {
 }
 
 function renderProperty(property) {
+  const contact = listingContact(property);
   document.title = `${property.title} · ${data.title}`;
   document.body.classList.add("is-detail");
   const hero = property.photos[property.heroIndex] || property.photos[0];
@@ -379,7 +513,7 @@ function renderProperty(property) {
     ([label, key]) => `
       <div class="fact">
         <dt>${escapeHtml(label)}</dt>
-        <dd>${escapeHtml(property.facts[key] || "")}</dd>
+        <dd>${escapeHtml(property.facts?.[key] || "")}</dd>
       </div>
     `,
   ).join("");
@@ -388,13 +522,23 @@ function renderProperty(property) {
 
   app.innerHTML = `
     <div class="detail-bar">
-      <a class="detail-btn detail-back" href="/${escapeHtml(history.state?.shortlist || "")}" data-link aria-label="Back to shortlist">${CHEVRON_ICON}</a>
+      <a class="detail-btn detail-back ui-button ui-glass ui-overlay" href="/${escapeHtml(history.state?.shortlist || "")}" data-link aria-label="Back to shortlist" title="Back to shortlist"></a>
       <div class="detail-actions">
-        ${passButton(property.slug, "detail-btn")}
-        ${heartButton(property.slug, "detail-btn")}
+        ${voteButtons(property.slug, "detail-btn")}
+        ${familyControl()}
       </div>
     </div>
     <article>
+      <button class="photo-button detail-hero" type="button" data-photo="${property.heroIndex}" aria-label="Open hero photograph">
+        <img
+          class="hero-photo"
+          fetchpriority="high"
+          ${responsivePhotoAttrs(hero, "100vw")}
+          width="${hero.width || ""}"
+          height="${hero.height || ""}"
+          alt="${escapeHtml(photoCaptionText(hero))}"
+        />
+      </button>
       <div class="detail-header">
         <div class="detail-meta">
           <div class="detail-heading">
@@ -402,53 +546,41 @@ function renderProperty(property) {
             ${propertyLocation(property)}
           </div>
           <div class="detail-summary">
-            ${propertyPriceAndSpecs(property)}
+            ${propertyPriceAndSpecs(property, { showTimeline: true })}
           </div>
+          ${familyVotes(property)}
           ${property.note ? `<p class="note detail-note">${escapeHtml(property.note)}</p>` : ""}
         </div>
       </div>
-      <button class="photo-button detail-hero" type="button" data-photo="${property.heroIndex}" aria-label="Open hero photograph">
-        <img
-          class="hero-photo"
-          src="${escapeHtml(hero.src)}"
-          width="${hero.width || ""}"
-          height="${hero.height || ""}"
-          alt="${escapeHtml(photoCaptionText(hero))}"
-        />
-      </button>
-      ${photoCaptionText(hero) ? `<p class="photo-caption detail-hero-caption">${photoCaptionHtml(hero)}</p>` : ""}
-      <section class="overview">
+      ${property.overview ? `<section class="overview">
         <h2 class="section-heading">The residence</h2>
         <p class="overview-copy">${escapeHtml(property.overview)}</p>
-      </section>
+      </section>` : ""}
       ${
         viewPhoto
           ? `<section class="view-feature">
+        <button class="photo-button view-photo" type="button" data-photo="${viewIndex}" aria-label="Open the view photograph">
+          <img
+            class="stream-photo"
+            ${responsivePhotoAttrs(viewPhoto, "100vw")}
+            width="${viewPhoto.width || ""}"
+            height="${viewPhoto.height || ""}"
+            alt="${escapeHtml(photoCaptionText(viewPhoto))}"
+            loading="lazy" decoding="async"
+          />
+        </button>
         <div class="view-copy">
           <h2 class="section-heading">The view</h2>
           ${property.viewNote ? `<p class="view-note">${escapeHtml(property.viewNote)}</p>` : ""}
         </div>
-        <button class="photo-button view-photo" type="button" data-photo="${viewIndex}" aria-label="Open the view photograph">
-          <img
-            class="stream-photo"
-            src="${escapeHtml(viewPhoto.src)}"
-            width="${viewPhoto.width || ""}"
-            height="${viewPhoto.height || ""}"
-            alt="${escapeHtml(photoCaptionText(viewPhoto))}"
-          />
-        </button>
       </section>`
           : ""
       }
-      <section class="realtor">
-        <h2 class="section-heading">Represented by</h2>
-        <p class="realtor-name">${escapeHtml(property.agency)}</p>
-        <a class="listing-button" href="${escapeHtml(property.listingUrl)}" target="_blank" rel="noopener noreferrer">View full listing ↗</a>
-      </section>
-      <section class="facts">
+      ${agencySection(property, contact)}
+      ${property.facts ? `<section class="facts">
         <h2 class="section-heading">How it fits</h2>
         <dl class="fact-list">${facts}</dl>
-      </section>
+      </section>` : ""}
       ${blueprintsSection(property)}
       <section class="map-section">
         <div class="map-wrap">
@@ -459,12 +591,33 @@ function renderProperty(property) {
         <div class="map-wrap">${mapLegendHtml()}</div>
       </section>
       <section class="photo-stream">${photos}</section>
-      ${agentFooter(property)}
+      ${agentFooter(property, contact)}
     </article>
   `;
 
   const mapEl = document.getElementById("map");
-  mapInstance = renderMap(mapEl, property, data.landmarks[property.map.island] || []);
+  const showMap = async () => {
+    try {
+      const { renderMap } = await import("./map.js");
+      if (!mapEl.isConnected) return;
+      mapInstance = renderMap(mapEl, property, data.landmarks[property.map.island] || []);
+    } catch {
+      if (!mapEl.isConnected) return;
+      mapEl.textContent = "The map could not be loaded. Refresh the page to try again.";
+    }
+  };
+  // Keep map layout and tile requests off the first paint when opening a home.
+  if (location.hash === "#map" || !("IntersectionObserver" in window)) {
+    showMap();
+  } else {
+    mapObserver = new IntersectionObserver(([entry], observer) => {
+      if (!entry.isIntersecting || observer !== mapObserver) return;
+      observer.disconnect();
+      mapObserver = null;
+      showMap();
+    }, { rootMargin: "300px 0px" });
+    mapObserver.observe(mapEl);
+  }
 
   app.querySelectorAll("[data-photo]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -484,30 +637,37 @@ function renderMissing() {
   app.innerHTML = `${header()}<p class="empty">This home is not in the shortlist.</p>${footer()}`;
 }
 
-function syncReactionButtons(slug) {
-  const saved = isFavorite(slug);
-  const passed = isPassed(slug);
-  document.querySelectorAll(`[data-heart="${slug}"]`).forEach((button) => {
-    button.classList.toggle("is-saved", saved);
-    button.querySelector("span").textContent = saved ? "Saved" : "Save";
-    button.setAttribute("aria-pressed", saved ? "true" : "false");
-    button.setAttribute("aria-label", saved ? "Remove from saved homes" : "Save this home");
-  });
-  document.querySelectorAll(`[data-pass="${slug}"]`).forEach((button) => {
-    button.classList.toggle("is-passed", passed);
-    button.querySelector("span").textContent = passed ? "Passed" : "Pass";
-    button.setAttribute("aria-pressed", passed ? "true" : "false");
-    button.setAttribute("aria-label", passed ? "Clear pass" : "Pass on this home");
+function voteSelector(slug) {
+  return `[data-vote][data-slug="${slug}"], [data-comment="${slug}"]`;
+}
+
+function syncVote(slug) {
+  updateFamily(slug);
+  app.querySelectorAll(voteSelector(slug)).forEach((button) => {
+    if (button.hasAttribute("data-comment")) return syncCommentButton(button);
+    const vote = button.dataset.vote;
+    const active = getReaction(slug) === vote;
+    button.setAttribute("aria-pressed", String(active));
+    button.title = voteTitle(vote, active);
+    button.setAttribute("aria-label", button.title);
   });
 }
 
 async function applyReaction(slug, tapped) {
-  const buttons = app.querySelectorAll(`[data-heart="${slug}"], [data-pass="${slug}"]`);
-  buttons.forEach((button) => { button.disabled = true; });
+  familyRevision++;
+  const reaction = nextReaction(slug, tapped);
+  const buttons = app.querySelectorAll(voteSelector(slug));
+  buttons.forEach((button) => {
+    button.disabled = true;
+    if (button.hasAttribute("data-vote")) {
+      button.setAttribute("aria-pressed", String(button.dataset.vote === reaction));
+      if (button.dataset.vote === tapped) button.setAttribute("aria-busy", "true");
+    }
+  });
   app.querySelector(".reaction-error")?.remove();
   try {
-    await saveReaction(slug, nextReaction(slug, tapped));
-    syncReactionButtons(slug);
+    await saveReaction(slug, reaction);
+    syncVote(slug);
     const nav = app.querySelector(".site-header nav");
     if (nav) {
       if (!currentFilter().matches(slug)) {
@@ -518,6 +678,7 @@ async function applyReaction(slug, tapped) {
       }
     }
   } catch {
+    syncVote(slug);
     const message = document.createElement("p");
     message.className = "reaction-error";
     message.setAttribute("role", "alert");
@@ -525,7 +686,10 @@ async function applyReaction(slug, tapped) {
     app.append(message);
     setTimeout(() => message.remove(), 6000);
   } finally {
-    buttons.forEach((button) => { button.disabled = false; });
+    buttons.forEach((button) => {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    });
   }
 }
 
@@ -554,15 +718,32 @@ bindHomeFilter(id => {
 });
 
 document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-family-access]")) {
+    openFamilyAccess(data.access);
+    return;
+  }
   const addListing = event.target.closest("[data-add-listing]");
   if (addListing) {
     openListingRequests(addListing);
     return;
   }
-  const reaction = event.target.closest("[data-heart], [data-pass]");
+  const profileControl = event.target.closest(".profile-button");
+  if (profileControl) {
+    profileControl.disabled = true;
+    refreshFamily().finally(() => {
+      profileControl.disabled = false;
+      if (!app.querySelector("dialog.profiles")) openProfiles(data.profiles, currentProfile, switchProfile, data.access);
+    });
+    return;
+  }
+  const comment = event.target.closest("[data-comment]");
+  if (comment) {
+    openComment(comment);
+    return;
+  }
+  const reaction = event.target.closest("[data-vote]");
   if (reaction) {
-    const { heart, pass } = reaction.dataset;
-    applyReaction(heart || pass, heart ? "like" : "dislike");
+    applyReaction(reaction.dataset.slug, reaction.dataset.vote);
     return;
   }
 
@@ -589,21 +770,81 @@ window.addEventListener("popstate", () => {
   render();
 });
 
-async function boot() {
-  app.innerHTML = `<p class="empty">Loading the shortlist…</p>`;
+// Refresh family activity without resetting gallery positions or interrupting an edit.
+async function refreshFamily() {
+  const busy = () => document.hidden || app.querySelector('dialog, [data-vote]:disabled, [data-filter-homes][aria-expanded="true"]') || lightbox.isOpen();
+  if (!data.access.family || busy()) return;
+  const revision = ++familyRevision;
   try {
-    const response = await fetch("/api/properties");
+    const response = await fetch("/api/feedback");
+    if (response.status === 401 || response.status === 403) {
+      location.reload();
+      return;
+    }
+    if (!response.ok) return;
+    const { profiles, feedback } = await response.json();
+    if (revision !== familyRevision || busy()) return;
+    const profile = profiles.find(p => p.id === currentProfile?.id && p.canManage);
+    data.profiles = profiles;
+    if (!profile) {
+      currentProfile = selectedProfile(profiles);
+      for (const { slug, votes } of feedback) {
+        const home = propertyBySlug(slug);
+        if (home) home.votes = votes;
+      }
+      rememberReactions(data.properties, currentProfile?.id);
+      render();
+      return;
+    }
+    if (profile.name !== currentProfile.name || profile.photo !== currentProfile.photo) {
+      currentProfile = profile;
+      const button = app.querySelector(".profile-button");
+      if (button) button.outerHTML = profileButton(profile);
+    }
+    const filter = currentFilter();
+    let listChanged = false;
+    let countsChanged = false;
+    for (const { slug, votes } of feedback) {
+      const home = propertyBySlug(slug);
+      if (!home || JSON.stringify(home.votes) === JSON.stringify(votes)) continue;
+      const wasVisible = filter.matches(slug);
+      const previous = getReaction(slug);
+      home.votes = votes;
+      countsChanged ||= previous !== getReaction(slug);
+      listChanged ||= wasVisible !== filter.matches(slug);
+      syncVote(slug);
+    }
+    const nav = app.querySelector(".site-header nav");
+    if (nav && listChanged) renderIndex();
+    else if (nav && countsChanged) nav.innerHTML = filterDropdown();
+  } catch {
+    // Keep the last successful response while offline.
+  }
+}
+
+async function boot() {
+  try {
+    const response = await fetch("/api/properties?view=gallery");
     if (!response.ok) throw new Error("load failed");
     data = await response.json();
-    rememberReactions(data.properties);
-    await migrateLegacyFavorites(data.properties);
-    rememberReactions(
-      data.properties.map((property) => ({
-        ...property,
-        reaction: getReaction(property.slug),
-      })),
-    );
+    if (data.access.admin && !data.access.familySession) {
+      const ownerSession = await fetch("/api/owner-session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      data.access.familySession = ownerSession.ok;
+    }
+    data.profiles ??= [];
+    for (const property of data.properties) property.votes ??= [];
+    currentProfile = selectedProfile(data.profiles);
+    rememberReactions(data.properties, currentProfile?.id);
+    if (currentProfile) await migrateLegacyFavorites(data.properties);
+    document.addEventListener("visibilitychange", refreshFamily);
+    window.setInterval(refreshFamily, 30000);
     render();
+    const invitation = invitationFromLocation();
+    if (invitation && !data.access.family) openFamilyAccess(data.access, invitation);
   } catch {
     app.innerHTML = `<p class="empty">The shortlist could not be loaded.</p>`;
   }

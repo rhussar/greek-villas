@@ -162,6 +162,12 @@
 .bot-api-section summary { cursor: pointer; font-size: 14px; font-weight: 500; }
 .bot-api-section pre { max-height: 300px; overflow: auto; background: #edf1f3; border-radius: 9px; padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); font-size: 12px; }
 
+@media (max-width: 710px) {
+  .bot-requirement-editor input,
+  .bot-requirement-editor select,
+  .bot-requirement-editor textarea { font-size: 16px; }
+}
+
 @media (max-width: 560px) {
   .bot-settings { max-height: calc(100dvh - 28px); }
   .bot-settings-header { padding: 16px 18px 10px; }

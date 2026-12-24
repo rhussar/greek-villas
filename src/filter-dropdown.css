@@ -84,6 +84,6 @@
 .filter-option[aria-checked="true"] .filter-count { color: var(--blue); }
 .filter-option:focus-visible { outline-offset: -2px; }
 
-@media (max-width: 480px) {
+@media (max-width: 560px) {
   .filter-menu { right: auto; left: 0; }
 }

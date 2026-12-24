@@ -2,7 +2,7 @@ import { handleApi } from "../server/router.js";
 
 export const config = {
   runtime: "nodejs",
-  maxDuration: 15,
+  maxDuration: 60,
 };
 
 export async function GET(request) {

@@ -1,9 +1,18 @@
 const LEGACY_KEY = "greece-house-scout:favorites";
 
-const state = new Map();
+const homes = new Map();
+let profileId;
+
+function myVote(slug) {
+  return homes.get(slug)?.votes?.find(v => v.profile.id === profileId);
+}
 
 export function getReaction(slug) {
-  return state.get(slug) || null;
+  return myVote(slug)?.reaction ?? null;
+}
+
+export function getComment(slug) {
+  return myVote(slug)?.comment ?? "";
 }
 
 export function isFavorite(slug) {
@@ -14,29 +23,25 @@ export function isPassed(slug) {
   return getReaction(slug) === "dislike";
 }
 
-export function rememberReactions(properties) {
-  state.clear();
-  for (const property of properties) {
-    if (property.reaction === "like" || property.reaction === "dislike") {
-      state.set(property.slug, property.reaction);
-    }
-  }
+export function rememberReactions(properties, id) {
+  profileId = id;
+  homes.clear();
+  for (const property of properties) homes.set(property.slug, property);
 }
 
 export function nextReaction(slug, tapped) {
   return getReaction(slug) === tapped ? null : tapped;
 }
 
-export async function saveReaction(slug, reaction) {
-  const response = await fetch(`/api/properties/${encodeURIComponent(slug)}/reaction`, {
+export async function saveReaction(slug, reaction, comment) {
+  const response = await fetch("/api/reactions", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ reaction }),
+    headers: { "content-type": "application/json", "x-family-profile": profileId },
+    body: JSON.stringify({ slug, reaction, comment }),
   });
-  if (!response.ok) throw new Error("Could not save reaction");
+  if (!response.ok) throw Object.assign(new Error("Could not save reaction"), { status: response.status });
   const data = await response.json();
-  if (data.reaction) state.set(slug, data.reaction);
-  else state.delete(slug);
+  homes.get(slug).votes = data.votes;
   return data.reaction ?? null;
 }
 

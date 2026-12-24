@@ -10,8 +10,8 @@ export function openListingRequests(opener) {
       <input id="listing-url" type="url" required maxlength="2000" placeholder="https://…" autofocus />
       <p role="status" class="listing-status" aria-live="polite"></p>
       <div class="listing-dialog-actions">
-        <button type="button">Close</button>
-        <button type="submit">Queue listing</button>
+        <button type="button" class="ui-button ui-quiet">Close</button>
+        <button type="submit" class="ui-button ui-primary">Queue listing</button>
       </div>
     </form>
     <section class="listing-pending" hidden>
@@ -48,8 +48,11 @@ export function openListingRequests(opener) {
   dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
   form.onsubmit = async event => {
     event.preventDefault();
+    if (submit.disabled) return;
     revision++;
     submit.disabled = input.readOnly = true;
+    submit.setAttribute("aria-busy", "true");
+    submit.textContent = "Queuing…";
     status.classList.remove("is-error");
     status.textContent = "Adding link…";
     try {
@@ -72,6 +75,8 @@ export function openListingRequests(opener) {
       status.classList.add("is-error");
     } finally {
       submit.disabled = input.readOnly = false;
+      submit.removeAttribute("aria-busy");
+      submit.textContent = "Queue listing";
       if (dialog.isConnected) input.focus();
     }
   };

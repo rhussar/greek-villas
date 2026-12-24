@@ -13,15 +13,16 @@
     <meta name="twitter:card" content="summary_large_image" />
     <title>Greece House Scout</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/api/properties?view=gallery" as="fetch" crossorigin="anonymous" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&amp;family=STIX+Two+Text&amp;display=swap"
-      rel="stylesheet"
+      rel="stylesheet" media="print" onload="this.media='all'"
     />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><p class="empty" role="status">Loading the shortlist…</p></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

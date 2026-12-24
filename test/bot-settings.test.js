@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { generateKeyPairSync, sign, randomUUID } from "node:crypto";
 
 process.env.NODE_ENV = "production";
 for (const key of ["DATABASE_URL", "CURSOR_APP_ID", "VERCEL", "INGEST_API_TOKEN"]) delete process.env[key];
@@ -17,6 +17,8 @@ test("family edits reach every scout entry point without allowing stale or bot w
   };
   process.env.CURSOR_APP_ID = appId;
   process.env.CURSOR_APP_IDENTITY_ISSUER = issuer;
+  process.env.GREEK_VILLAS_ADMIN_IDENTITIES = "user:3";
+  process.env.INGEST_API_TOKEN = randomUUID();
   t.after(async () => {
     globalThis.fetch = originalFetch;
     if (globalThis.dbLocal) await (await globalThis.dbLocal).close();
@@ -41,7 +43,7 @@ test("family edits reach every scout entry point without allowing stale or bot w
   async function api(path, body, caller = scout, expected = 200) {
     const response = await handleApi(new Request("https://lookbook.test/api/" + path, {
       method: body === undefined ? "GET" : "POST",
-      headers: { ...(caller ? { "x-cursor-identity-v2": caller } : {}), "content-type": "application/json" },
+      headers: { ...(caller ? { "x-cursor-identity-v2": caller } : {}), "x-ingest-token": process.env.INGEST_API_TOKEN, "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     }));
     const result = await response.json();

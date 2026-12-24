@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { handleApi } from "./router.js";
 
 async function readRequest(req) {
@@ -34,6 +35,9 @@ function apiMiddleware() {
       next();
       return;
     }
+    // PGlite requires exclusive access. Keep existing primary preview data in place.
+    const port = req.socket.localPort;
+    if (port) process.env.PGLITE_DIR ??= port === 4173 && existsSync(".pglite") ? ".pglite" : `.pglite-${port}`;
     try {
       const response = await handleApi(await readRequest(req));
       await writeResponse(res, response);

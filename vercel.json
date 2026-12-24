@@ -1,5 +1,14 @@
 {
+  "functions": {
+    "api/**": {
+      "includeFiles": "server/assets/**"
+    }
+  },
   "rewrites": [
+    { "source": "/api/properties/:slug/reaction", "destination": "/api/reactions?slug=:slug" },
+    { "source": "/api/properties/:slug", "destination": "/api/properties?slug=:slug" },
+    { "source": "/api/media/:id", "destination": "/api/media?id=:id" },
+    { "source": "/api/profiles/photo/:id", "destination": "/api/profiles?photo=:id" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

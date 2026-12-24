@@ -1,6 +1,11 @@
 import { photoCaptionHtml, photoCaptionText } from "./photo-captions.js";
 
-const MAX_SCALE = 6;
+const MAX_ZOOM = 4;
+const DOUBLE_TAP_ZOOM = 2;
+const WHEEL_ZOOM_RATE = 0.0015;
+const KEYBOARD_ZOOM_STEP = 1.2;
+const FOOTER_GAP = 12;
+const FOOTER_BOTTOM_INSET = 18;
 
 export function createLightbox() {
   const root = document.createElement("div");
@@ -12,24 +17,20 @@ export function createLightbox() {
     <div class="lightbox-stage">
       <img class="lightbox-image" alt="" />
     </div>
-    <button class="gallery-arrow prev" type="button" aria-label="Previous photo"></button>
-    <button class="gallery-arrow next" type="button" aria-label="Next photo"></button>
-    <div class="lightbox-bar">
-      <button class="lightbox-btn lightbox-close" type="button" aria-label="Close">×</button>
-      <div class="lightbox-tools">
-        <button class="lightbox-btn" type="button" data-zoom="out" aria-label="Zoom out">−</button>
-        <button class="lightbox-btn" type="button" data-zoom="reset" aria-label="Actual size">1:1</button>
-        <button class="lightbox-btn" type="button" data-zoom="in" aria-label="Zoom in">+</button>
-        <span class="lightbox-counter"></span>
-      </div>
+    <div class="lightbox-footer">
+      <span class="lightbox-counter ui-glass ui-overlay" aria-live="polite"></span>
+      <button class="gallery-arrow prev ui-button ui-glass ui-overlay" type="button" aria-label="Previous photo" title="Previous photo"></button>
+      <p class="lightbox-caption"></p>
+      <button class="gallery-arrow next ui-button ui-glass ui-overlay" type="button" aria-label="Next photo" title="Next photo"></button>
     </div>
-    <p class="lightbox-caption"></p>
+    <button class="lightbox-btn lightbox-close ui-button ui-glass ui-overlay" type="button" aria-label="Close" title="Close photo viewer">×</button>
   `;
   document.body.appendChild(root);
 
   const stage = root.querySelector(".lightbox-stage");
   const image = root.querySelector(".lightbox-image");
   const counter = root.querySelector(".lightbox-counter");
+  const footer = root.querySelector(".lightbox-footer");
   const caption = root.querySelector(".lightbox-caption");
 
   const previous = root.querySelector(".prev");
@@ -43,6 +44,8 @@ export function createLightbox() {
   let tx = 0;
   let ty = 0;
   let fitScale = 1;
+  let photoCenterY = 0;
+  let footerBottomInset = FOOTER_BOTTOM_INSET;
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
@@ -60,6 +63,11 @@ export function createLightbox() {
 
   function applyTransform() {
     image.style.transform = `translate(-50%, -50%) translate(${tx}px, ${ty}px) scale(${scale})`;
+    if (!footer.hidden) {
+      const photoBottom = photoCenterY + ty + currentPhoto().height * scale / 2;
+      const bottom = stage.clientHeight - photoBottom - FOOTER_GAP - footer.offsetHeight;
+      footer.style.bottom = `${Math.max(footerBottomInset, bottom)}px`;
+    }
   }
 
   function measureFit() {
@@ -72,7 +80,11 @@ export function createLightbox() {
     const vw = stage.clientWidth;
     const vh = stage.clientHeight;
     const pad = 20;
-    fitScale = Math.min((vw - pad * 2) / photo.width, (vh - pad * 2) / photo.height);
+    footerBottomInset = FOOTER_BOTTOM_INSET + (parseFloat(getComputedStyle(root).paddingBottom) || 0);
+    const bottomPad = footer.hidden ? pad : footerBottomInset + FOOTER_GAP + footer.offsetHeight;
+    fitScale = Math.min((vw - pad * 2) / photo.width, Math.max(1, vh - pad - bottomPad) / photo.height);
+    photoCenterY = Math.min(vh / 2, vh - bottomPad - photo.height * fitScale / 2);
+    image.style.top = `${photoCenterY}px`;
     image.style.width = `${photo.width}px`;
     image.style.height = `${photo.height}px`;
   }
@@ -85,23 +97,24 @@ export function createLightbox() {
     const shownW = photo.width * scale;
     const shownH = photo.height * scale;
     const maxX = Math.max(0, (shownW - vw) / 2 + 16);
-    const maxY = Math.max(0, (shownH - vh) / 2 + 16);
+    const minY = Math.min(0, vh - 16 - photoCenterY - shownH / 2);
+    const maxY = Math.max(0, 16 - photoCenterY + shownH / 2);
     tx = Math.min(maxX, Math.max(-maxX, tx));
-    ty = Math.min(maxY, Math.max(-maxY, ty));
+    ty = Math.min(maxY, Math.max(minY, ty));
   }
 
   function setScale(next, originX, originY) {
     const prev = scale;
-    scale = Math.min(MAX_SCALE, Math.max(fitScale, next));
+    scale = Math.min(fitScale * MAX_ZOOM, Math.max(fitScale, next));
     if (originX != null && originY != null && prev !== 0) {
       const rect = stage.getBoundingClientRect();
       const cx = originX - rect.left - rect.width / 2;
-      const cy = originY - rect.top - rect.height / 2;
+      const cy = originY - rect.top - photoCenterY;
       const ratio = scale / prev;
       tx = cx - (cx - tx) * ratio;
       ty = cy - (cy - ty) * ratio;
     }
-    if (scale <= fitScale + 0.001) {
+    if (scale <= fitScale * 1.001) {
       scale = fitScale;
       tx = 0;
       ty = 0;
@@ -127,6 +140,8 @@ export function createLightbox() {
     counter.textContent = `${index + 1} / ${photos.length}`;
     caption.innerHTML = photoCaptionHtml(photo);
     caption.hidden = !photoCaptionText(photo);
+    counter.hidden = previous.hidden;
+    footer.hidden = previous.hidden && caption.hidden;
     if (image.complete) resetView();
     else image.onload = resetView;
   }
@@ -155,26 +170,20 @@ export function createLightbox() {
   }
 
   function zoomedIn() {
-    return scale > fitScale + 0.02;
+    return scale > fitScale * 1.02;
   }
 
   root.querySelector(".lightbox-close").addEventListener("click", close);
-  root.querySelector('[data-zoom="in"]').addEventListener("click", () => {
-    setScale(scale * 1.35);
-  });
-  root.querySelector('[data-zoom="out"]').addEventListener("click", () => {
-    setScale(scale / 1.35);
-  });
-  root.querySelector('[data-zoom="reset"]').addEventListener("click", () => {
-    setScale(1);
-  });
 
   stage.addEventListener(
     "wheel",
     (event) => {
       if (!isOpen()) return;
       event.preventDefault();
-      const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const units = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
+        event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? stage.clientHeight : 1;
+      const delta = Math.max(-100, Math.min(100, event.deltaY * units));
+      const factor = Math.exp(-delta * WHEEL_ZOOM_RATE);
       setScale(scale * factor, event.clientX, event.clientY);
     },
     { passive: false }
@@ -245,7 +254,7 @@ export function createLightbox() {
 
     if (lastPointer && !pinched && isTap && now - lastTap < 280) {
       if (zoomedIn()) resetView();
-      else setScale(Math.min(MAX_SCALE, Math.max(1, fitScale * 2.4)), event.clientX, event.clientY);
+      else setScale(fitScale * DOUBLE_TAP_ZOOM, event.clientX, event.clientY);
       lastTap = 0;
     } else if (lastPointer && !pinched && isTap) {
       lastTap = now;
@@ -273,9 +282,9 @@ export function createLightbox() {
     if (event.key === "Escape") close();
     if (event.key === "ArrowRight") show(index + 1);
     if (event.key === "ArrowLeft") show(index - 1);
-    if (event.key === "+" || event.key === "=") setScale(scale * 1.25);
-    if (event.key === "-" || event.key === "_") setScale(scale / 1.25);
-    if (event.key === "0") setScale(1);
+    if (event.key === "+" || event.key === "=") setScale(scale * KEYBOARD_ZOOM_STEP);
+    if (event.key === "-" || event.key === "_") setScale(scale / KEYBOARD_ZOOM_STEP);
+    if (event.key === "0") resetView();
   });
 
   window.addEventListener("resize", () => {

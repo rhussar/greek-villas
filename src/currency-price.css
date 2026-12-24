@@ -11,6 +11,8 @@
   line-height: inherit;
   text-align: left;
   cursor: pointer;
+  min-height: 44px;
+  touch-action: manipulation;
 }
 
 .currency-price-trigger:hover {
@@ -25,8 +27,9 @@
   top: calc(100% + 8px);
   left: 0;
   z-index: 3;
-  min-width: max-content;
-  max-width: min(260px, 85vw);
+  width: max-content;
+  max-width: min(260px, calc(100vw - 2 * var(--pad)));
+  overflow-wrap: anywhere;
   padding: 12px 14px;
   border: 1px solid #dae1e5;
   border-radius: 12px;

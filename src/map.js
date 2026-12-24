@@ -1,22 +1,12 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { addCoastalTiles } from "./coastal-tiles.js";
+import { landmarkIcon } from "./map-legend.js";
 
 const homeIcon = `<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor"
   stroke-linejoin="round" stroke-width="1.7" aria-hidden="true">
   <path d="M3 11 12 3l9 8m-16-1v11h14V10m-9 11v-7h4v7"/>
 </svg>`;
-
-const landmarkIcons = {
-  wind: `<path d="M5 20h15M7 17h10c3-5 4-9 3-14-6 3-11 9-13 14Zm5 0c2-4 3-7 3-10"/>`,
-  village: `<path d="m2 11 6-5 6 5M4 10v10h8V10m-5 10v-5h3v5m4-9 4-4 4 4m-7 0v9h5v-9"/>`,
-  airport: `<path d="m12 2 2 8 7 4v2l-7-2v5l2 2-4-1-4 1 2-2v-5l-7 2v-2l7-4 2-8Z"/>`,
-};
-
-function landmarkIcon(kind) {
-  const type = Object.hasOwn(landmarkIcons, kind) ? kind : "village";
-  return `<span class="coastal-symbol is-${type}" aria-hidden="true"><svg viewBox="0 0 24 24">${landmarkIcons[type]}</svg></span>`;
-}
 
 function homeMarker(property, area) {
   const badge = L.DomUtil.create("div", "coastal-badge");
@@ -35,7 +25,11 @@ function landmark(map, place) {
   content.innerHTML = landmarkIcon(place.kind);
   const label = L.DomUtil.create("span", "coastal-label", content);
   label.textContent = place.shortName || place.name;
-  const icon = L.divIcon({ html: content, className: "coastal-landmark", iconSize: [32, 32] });
+  const icon = L.divIcon({
+    html: content,
+    className: "coastal-landmark ui-button ui-glass ui-overlay",
+    iconSize: [32, 32],
+  });
   const marker = L.marker([place.lat, place.lng], { icon, title: place.name }).addTo(map);
   const popup = document.createElement("span");
   popup.textContent = place.name;
@@ -43,32 +37,62 @@ function landmark(map, place) {
   return { marker, label, preferred: place.labelDir };
 }
 
-// Keep the real coordinates. Move only the labels when two places are close.
-function arrangeLabels(map, home, places) {
+// Keep the real coordinates. Give the home and nearer landmarks first choice of space.
+function arrangeLabels(map, home, places, towns, nameLayer) {
   const frame = map.getContainer().getBoundingClientRect();
-  const occupied = [home.getElement().firstChild.getBoundingClientRect(),
+  const badge = home.getElement().firstChild;
+  const pin = home.getElement().getBoundingClientRect();
+  badge.classList.toggle("label-left", pin.x + badge.offsetWidth - 17 > frame.right - 12);
+  const occupied = [badge.getBoundingClientRect(),
     ...Array.from(map.getContainer().querySelectorAll(".leaflet-control"), el => el.getBoundingClientRect())];
-  for (const { marker, label, preferred } of places) {
-    const point = map.latLngToContainerPoint(marker.getLatLng());
-    const size = map.getSize();
-    label.hidden = point.x < 0 || point.y < 0 || point.x > size.x || point.y > size.y;
-    if (label.hidden) continue;
-    let fits = false;
+  const fits = (box, gap, self) => box.left >= frame.left + 5 && box.right <= frame.right - 5 &&
+    box.top >= frame.top + 5 && box.bottom <= frame.bottom - 20 &&
+    !occupied.some(r => r !== self && box.left < r.right + gap && box.right > r.left - gap &&
+      box.top < r.bottom + gap && box.bottom > r.top - gap);
+  const visible = [];
+  for (const place of places) {
+    const marker = place.marker.getElement();
+    const icon = marker.querySelector(".coastal-symbol").getBoundingClientRect();
+    const show = fits(icon, 1);
+    marker.style.visibility = show ? "" : "hidden";
+    if (show) {
+      occupied.push(icon);
+      visible.push({ ...place, icon });
+    }
+  }
+  for (const { label, preferred, icon } of visible) {
+    label.hidden = false;
+    let placed = false;
     for (const side of new Set([preferred || "right", "right", "left", "bottom", "top"])) {
       label.dataset.side = side;
       const box = label.getBoundingClientRect();
-      const outside = box.left < frame.left + 5 || box.right > frame.right - 5 ||
-        box.top < frame.top + 5 || box.bottom > frame.bottom - 20;
-      const overlap = occupied.some(r => box.left < r.right + 5 && box.right > r.left - 5 &&
-        box.top < r.bottom + 5 && box.bottom > r.top - 5);
-      if (!outside && !overlap) {
-        fits = true;
+      if (fits(box, 5, icon)) {
+        placed = true;
         occupied.push(box);
         break;
       }
     }
-    label.hidden = !fits;
+    label.hidden = !placed;
   }
+
+  // Lay out town names across tile edges, giving the home's landmarks priority.
+  const candidates = document.createDocumentFragment();
+  const bounds = map.getBounds();
+  for (const { name, kind, latLng } of towns) {
+    if (!bounds.contains(latLng)) continue;
+    const label = L.DomUtil.create("span", "map-town " + kind, candidates);
+    label.textContent = name;
+    L.DomUtil.setPosition(label, map.latLngToLayerPoint(latLng));
+  }
+  nameLayer.replaceChildren(candidates);
+  const rejected = [];
+  for (const label of nameLayer.children) {
+    const box = label.getBoundingClientRect();
+    // Give small hamlet labels extra clearance around the landmarks.
+    if (fits(box, label.classList.contains("hamlet") ? 44 : 14)) occupied.push(box);
+    else rejected.push(label);
+  }
+  for (const label of rejected) label.remove();
 }
 
 export function renderMap(container, property, landmarks) {
@@ -100,8 +124,8 @@ export function renderMap(container, property, landmarks) {
   if (approximate) {
     const radius = approxRadiusM || 900;
     L.circle(origin, {
-      radius, color: "#145d94", weight: 2.2,
-      dashArray: "6 6", fillColor: "#286da7", fillOpacity: 0.11, interactive: false,
+      radius, color: "#be4365", weight: 1.7,
+      dashArray: "5 5", fillColor: "#f5557c", fillOpacity: 0.08, interactive: false,
     }).addTo(map);
     bounds.extend(origin.toBounds(2 * radius));
   }
@@ -142,18 +166,19 @@ export function renderMap(container, property, landmarks) {
       container.removeEventListener("gestureend", end);
     });
   }
-  addCoastalTiles(map);
-
   const home = L.marker(origin, {
     icon: homeMarker(property, approximate ? `${area} area` : area),
     zIndexOffset: 1000, interactive: false, keyboard: false,
   }).addTo(map);
   const places = nearby.filter(place => place !== shared).map(place => landmark(map, place));
-  L.control.zoom({ position: "topright" }).addTo(map);
+  const zoom = L.control.zoom({ position: "bottomright" }).addTo(map);
+  zoom.getContainer().querySelectorAll("a").forEach(link => {
+    link.classList.add("ui-button", "ui-glass", "ui-overlay");
+  });
   L.control.scale({ maxWidth: 104, imperial: false }).addTo(map);
   const recenter = L.control({ position: "bottomright" });
   recenter.onAdd = () => {
-    const button = L.DomUtil.create("button", "coastal-reset");
+    const button = L.DomUtil.create("button", "coastal-reset ui-button ui-glass ui-overlay");
     button.type = "button";
     button.setAttribute("aria-label", "Return to this home");
     button.title = "Return to this home";
@@ -164,7 +189,14 @@ export function renderMap(container, property, landmarks) {
     return button;
   };
   recenter.addTo(map);
-  const refresh = () => arrangeLabels(map, home, places);
+  const nameLayer = L.DomUtil.create("div", "map-towns leaflet-zoom-hide", map.getPane("overlayPane"));
+  const named = new Set([property.area, area, ...nearby.map(place => place.shortName || place.name)]);
+  let towns = [];
+  const refresh = () => arrangeLabels(map, home, places, towns, nameLayer);
+  addCoastalTiles(map, names => {
+    towns = names.filter(place => !named.has(place.name)).sort((a, b) => a.rank - b.rank);
+    refresh();
+  });
   map.on("moveend", refresh);
   map.on("resize", reset);
   refresh();
@@ -172,14 +204,4 @@ export function renderMap(container, property, landmarks) {
     requestAnimationFrame(() => container.scrollIntoView({ block: "center" }));
   }
   return map;
-}
-
-export function mapLegendHtml() {
-  return `
-    <ul class="map-legend" aria-label="Map legend">
-      <li>${landmarkIcon("wind")}Wind spot</li>
-      <li>${landmarkIcon("village")}Village</li>
-      <li>${landmarkIcon("airport")}Airport</li>
-    </ul>
-  `;
 }
