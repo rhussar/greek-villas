@@ -186,6 +186,9 @@ export function createRoutePanel(map, panel, { slug, onChange }) {
       refresh();
       onChange();
       rows.find(row => row.id === mode).button.focus({ preventScroll: true });
+      if (matchMedia("(max-width: 640px)").matches) {
+        panel.scrollIntoView({ block: "nearest" });
+      }
     }
 
     function toggle() {

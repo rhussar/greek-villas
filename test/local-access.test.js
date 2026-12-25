@@ -41,7 +41,7 @@ test("Vite gates the map, gallery, house pages and photos before login and after
         assert.match(html, /property="og:title" content="Elegant Stone Villa in Kamari"/);
       } else {
         assert.ok(html.includes(`property="og:image" content="${origin}/og.jpg"`));
-        assert.match(html, /property="og:title" content="Greece House Scout"/);
+        assert.match(html, /property="og:title" content="Christakis Villa List"/);
       }
       assert.doesNotMatch(html, /\/photos\/|\/api\/media|\/src\/main.js/);
     }

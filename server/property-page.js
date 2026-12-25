@@ -55,11 +55,11 @@ function shareMetadata(property, url) {
   const description = [locationLine, priceLabel].filter(Boolean).join(" · ");
   const meta = (attribute, key, value) => `<meta ${attribute}="${key}" content="${escapeHtml(value)}" />`;
   const tags = [
-    `<title>${escapeHtml(title)} · Greece House Scout</title>`,
+    `<title>${escapeHtml(title)} · Christakis Villa List</title>`,
     `<link rel="canonical" href="${escapeHtml(url.href)}" />`,
     meta("name", "description", description),
     meta("property", "og:type", "website"),
-    meta("property", "og:site_name", "Greece House Scout"),
+    meta("property", "og:site_name", "Christakis Villa List"),
     meta("property", "og:url", url.href),
     meta("property", "og:title", title),
     meta("property", "og:description", description),

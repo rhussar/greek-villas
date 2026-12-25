@@ -28,7 +28,7 @@
 
 .filter-trigger {
   gap: 8px;
-  padding-inline: 14px;
+  padding-inline: 8px;
 }
 
 .filter-control .filter-chevron {
@@ -80,7 +80,7 @@
 
 @media (max-width: 560px) {
   .filter-trigger { gap: 5px; padding-inline: 9px; }
-  .filter-menu { right: -12px; }
+  .filter-menu { left: 0; right: auto; }
 }
 
 @media (max-width: 370px) {

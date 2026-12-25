@@ -40,7 +40,7 @@ let currentProfile;
 let pendingInvitation;
 let familyRevision = 0;
 let headerScrollTop = 0;
-let data = { title: "Greece House Scout", properties: [], landmarks: {}, access: {} };
+let data = { title: "Christakis Villa List", properties: [], landmarks: {}, access: {} };
 const nearbyBySlug = new Map();
 const nearbyInflight = new Map();
 
@@ -119,17 +119,17 @@ function header(onMap = false) {
     <header class="site-header"${onMap ? "" : " data-scroll-header"}>
       <h1><a class="site-title" href="/" data-link>${escapeHtml(data.title)}</a></h1>
       <div class="header-controls">
-        <div class="view-switch ui-glass ui-overlay" role="group" aria-label="Home view">
-          <a class="ui-button ${onMap ? "ui-quiet" : "ui-primary"}" href="/${query}" data-link ${onMap ? "" : 'aria-current="page"'}>
+        ${data.access.family ? `<nav aria-label="Home filters">${filterDropdown()}</nav>` : ""}
+        <div class="view-switch" role="group" aria-label="Home view">
+          <a class="ui-button" href="/${query}" data-link ${onMap ? "" : 'aria-current="page"'}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>
             List
           </a>
-          <a class="ui-button ${onMap ? "ui-primary" : "ui-quiet"}" href="/map${query}" data-link ${onMap ? 'aria-current="page"' : ""}>
+          <a class="ui-button" href="/map${query}" data-link ${onMap ? 'aria-current="page"' : ""}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg>
             Map
           </a>
         </div>
-        ${data.access.family ? `<nav aria-label="Home filters">${filterDropdown()}</nav>` : ""}
         ${familyControl()}
       </div>
     </header>
@@ -365,7 +365,6 @@ function gallery(property, eager) {
       <div class="gallery-stage">
         <button class="gallery-open" type="button" aria-label="Enlarge photo of ${escapeHtml(title)}">
           <img class="gallery-image" ${responsivePhotoAttrs(hero, GALLERY_SIZES)} alt="${escapeHtml(photoCaptionText(hero) || title)}" loading="${eager ? "eager" : "lazy"}" ${eager ? 'fetchpriority="high"' : 'decoding="async"'}>
-          <span class="photo-count ui-glass ui-overlay" aria-live="polite">${heroIndex + 1} / ${photos.length}</span>
         </button>
         ${photos.length > 1 ? `
           <button class="gallery-arrow prev ui-button ui-glass ui-overlay" type="button" aria-label="Previous photo" title="Previous photo"></button>
@@ -409,7 +408,6 @@ function bindGallery(card) {
     }
     image.src = photos[index].src;
     image.alt = photoCaptionText(photos[index]);
-    card.querySelector(".photo-count").textContent = `${index + 1} / ${photos.length}`;
     updatePreviews();
   }
 
@@ -439,7 +437,10 @@ function bindGallery(card) {
 function propertyLocation(property) {
   const { area, island } = property;
   return `<p class="place">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20 10c0 5-6 10.5-8 12-2-1.5-8-7-8-12a8 8 0 1 1 16 0Z"/>
+        <circle cx="12" cy="10" r="3"/>
+      </svg>
       ${escapeHtml(area)}, ${escapeHtml(island)}
     </p>`;
 }
@@ -908,7 +909,6 @@ function renderProperty(property) {
           ${property.map.approximate ? `<p class="map-note">${escapeHtml(property.map.approxLabel)}</p>` : ""}
         </div>
         <div class="property-map-layout">
-          <p class="map-route-hint">Select a place on the map to see walking and driving distances.</p>
           <div id="map"></div>
           <aside class="coastal-route-panel ui-glass ui-overlay" id="property-map-route" hidden></aside>
         </div>

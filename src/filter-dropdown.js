@@ -12,7 +12,7 @@ const check = icon("m5 12 4 4L19 6", "filter-check");
 export function filterMenuHtml(options, activeId) {
   const active = options.find(option => option.id === activeId);
   return `<div class="filter-control">
-    <button type="button" class="filter-trigger ui-button ui-glass ui-overlay" data-filter-homes aria-haspopup="menu" aria-expanded="false" aria-controls="home-filter-menu" aria-label="Filter homes, ${active.label}">
+    <button type="button" class="filter-trigger ui-button ui-quiet" data-filter-homes aria-haspopup="menu" aria-expanded="false" aria-controls="home-filter-menu" aria-label="Filter homes, ${active.label}">
       <span>${active.label}</span>
       ${icon("m6 9 6 6 6-6", "filter-chevron")}
     </button>

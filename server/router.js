@@ -695,7 +695,7 @@ export async function handleApi(request, { requireFamilyAccess = false, notifyFa
         family ? profilesFor(identity, stage) : [],
       ]);
       const gallery = {
-        title: "Greece House Scout",
+        title: "Christakis Villa List",
         access: {
           family, admin, signedIn: identity.verified && identity.kind === "person",
           familySession: Boolean(sessionToken), ownerSignIn,

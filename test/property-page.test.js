@@ -58,7 +58,7 @@ test("direct house links serve the selected cover and public details in the init
   const missing = await render("/property/unknown-house");
   assert.equal(missing.status, 404);
   const missingHtml = await missing.text();
-  assert.match(missingHtml, /property="og:title" content="Greece House Scout"/);
+  assert.match(missingHtml, /property="og:title" content="Christakis Villa List"/);
   assert.doesNotMatch(missingHtml, /as="image"/);
 
   const head = await render("/property/share-test", "HEAD");

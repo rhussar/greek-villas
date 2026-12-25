@@ -12,6 +12,7 @@
   --liked: #08764e;
   --disliked: #c33440;
   --button-radius: 999px;
+  --home-control-radius: 7px;
   --glass-fill: 64%;
   --glass-blur: 14px;
   --glass-saturation: 155%;
@@ -183,8 +184,7 @@ button {
   touch-action: pan-y pinch-zoom;
 }
 
-.gallery-arrow,
-.photo-count {
+.gallery-arrow {
   position: absolute;
   border-radius: 999px;
   display: grid;
@@ -198,6 +198,7 @@ button {
 }
 
 .gallery-arrow[hidden] { display: none; }
+
 .gallery-arrow::before,
 .detail-back::before {
   content: "";
@@ -211,17 +212,6 @@ button {
 .prev { left: 18px; }
 .next { right: 18px; }
 .next::before { transform: translateX(-2px) rotate(225deg); }
-
-.photo-count {
-  bottom: 18px;
-  height: 34px;
-  left: 18px;
-  min-width: 34px;
-  font-size: 14px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  padding: 0 12px;
-}
 
 .previews {
   display: grid;
@@ -262,7 +252,6 @@ button {
   color: var(--blue);
 }
 
-.place svg,
 .specs svg {
   fill: none;
   stroke: currentColor;
@@ -281,11 +270,14 @@ button {
 .specs svg {
   width: 24px;
   flex-shrink: 0;
-  color: var(--blue);
 }
 
 .place svg {
   width: 20px;
+  fill: none;
+  stroke: #393939;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
 }
 
 .asking-price {
@@ -327,7 +319,7 @@ button {
 .home-actions {
   container-type: inline-size;
   margin: 32px 0 22px;
-  gap: clamp(4px, 1vw, 16px);
+  gap: clamp(12px, 1vw, 16px);
   flex-wrap: wrap;
 }
 
@@ -400,7 +392,6 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
 @media (max-width: 1150px) {
   .home-card { grid-template-columns: 54% minmax(0, 1fr); gap: 3.5vw; }
   .gallery-stage { aspect-ratio: 1.32; }
-  .home-actions { gap: 4px; }
   .home-actions a { padding-inline: 18px; }
   .specs li { gap: 6px; }
 }
@@ -417,7 +408,6 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
   .asking-price { margin: 16px 0; }
   .home-actions { margin: 20px 0 16px; }
   .specs { gap: 12px 6px; }
-  .home-actions { gap: 14px; }
 }
 
 @media (max-width: 710px) {
@@ -426,12 +416,11 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
   .gallery-stage { aspect-ratio: 1.44; }
   .previews { margin-top: 12px; gap: 9px; }
   .gallery-arrow { width: 44px; height: 44px; top: calc(50% - 22px); }
-  .prev, .photo-count { left: 10px; }
+  .prev { left: 10px; }
   .next { right: 10px; }
-  .photo-count { bottom: 10px; }
   .home-title, .detail-title { font-size: 29px; }
   .place { margin-top: 4px; font-size: 16px; }
-  .home-actions { gap: 8px; margin: 22px 0 16px; }
+  .home-actions { margin: 22px 0 16px; }
   .home-actions a { padding-inline: 16px; }
 }
 
@@ -1111,7 +1100,6 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
 
 .coastal-place-link:is(:hover, :focus-visible) + .coastal-place-tooltip { display: block; }
 
-.map-route-hint { display: none; }
 
 .coastal-route-choices {
   display: grid;
@@ -1691,24 +1679,12 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
 }
 
 @media (max-width: 640px) {
-  #map .leaflet-control-zoom { display: none; }
+  #map .leaflet-control-zoom, #map .coastal-reset { display: none; }
 
   .property-map-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 144px auto;
+    display: flex;
+    flex-direction: column;
     gap: 12px;
-  }
-
-  .property-map-layout:has(.coastal-route-panel[hidden]) .map-route-hint {
-    display: grid;
-    place-items: center;
-    margin: 0;
-    padding: 16px;
-    color: var(--muted);
-    font-size: 14px;
-    text-align: center;
-    text-wrap: balance;
   }
 
   #map {
@@ -1716,12 +1692,9 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
     min-height: 240px;
   }
 
-  .coastal-route-panel, .map-route-hint {
-    grid-area: 1 / 1;
-  }
-
   .coastal-route-panel {
-    overflow-y: auto;
+    order: -1;
+    scroll-margin-top: 72px;
     position: relative;
     inset: auto;
     width: 100%;
@@ -1769,21 +1742,39 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
   .lightbox-counter { grid-row: 1; }
 }
 
+.view-switch a,
+.filter-trigger,
+.home-actions .ui-primary,
+.map-list-link {
+  border-radius: var(--home-control-radius);
+}
+
 .view-switch {
+  --switch-inset: 3px;
   display: inline-flex;
   flex: none;
-  border-radius: var(--button-radius);
+  background: #eaeae8;
+  padding: var(--switch-inset);
+  gap: 2px;
+  border-radius: calc(var(--home-control-radius) + var(--switch-inset));
   font-size: 14px;
 }
 
 .view-switch a {
+  min-height: 38px;
   gap: 6px;
-  padding-inline: 9px;
-  border: 3px solid transparent;
-  background-clip: padding-box;
+  padding-inline: 11px;
+  color: #424748;
 }
 
-.view-switch a:focus-visible { outline-offset: -2px; }
+.view-switch a[aria-current="page"] {
+  background: #393b3c;
+  color: white;
+  box-shadow: 0 1px 3px #13293920;
+  font-weight: 600;
+}
+
+.view-switch a:focus-visible { outline: 2px solid #86caff; outline-offset: -2px; }
 
 .view-switch svg {
   width: 16px;
@@ -1810,7 +1801,7 @@ dialog:is(.profiles, .listing-dialog)::backdrop {
     margin-inline: auto;
     gap: 6px;
   }
-  .header-controls .view-switch { margin-inline-end: auto; }
+  .header-controls nav { margin-inline-end: auto; }
   .header-hidden [data-scroll-header]:not(:has(:focus-visible, [aria-expanded="true"])) {
     transform: translateY(-100%);
   }

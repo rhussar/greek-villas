@@ -22,7 +22,7 @@ export function isFamilyHome(pathname) {
 }
 
 function page({ origin, ownerUrl, home, previewOwner, preview, destination }) {
-  const title = escapeHtml(preview?.title || "Greece House Scout");
+  const title = escapeHtml(preview?.title || "Christakis Villa List");
   const cover = preview?.cover;
   const image = cover ? `${origin}/share/${propertySlugFromPath(destination)}/cover` : `${origin}/og.jpg`;
   return `<!doctype html>
@@ -33,7 +33,7 @@ function page({ origin, ownerUrl, home, previewOwner, preview, destination }) {
   <title>${title}</title>
   <meta name="description" content="A quiet lookbook of shortlisted homes in Greece.">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Greece House Scout">
+  <meta property="og:site_name" content="Christakis Villa List">
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="A quiet lookbook of shortlisted homes in Greece.">
   ${preview ? `<link rel="canonical" href="${origin}${destination}"><meta property="og:url" content="${origin}${destination}">` : ""}
